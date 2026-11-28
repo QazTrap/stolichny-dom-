@@ -648,7 +648,7 @@ function interactive(d){
  }
  table.replaceWith(list);return el;
 }
-function show(d){current=d;$("refContent").replaceChildren(interactive(d));$("refReader").hidden=false;$("refReader").scrollIntoView({block:"nearest"});}
+function show(d){for(const id of ["refDownload","refExcel","refPrint"])$(id).hidden=false;current=d;$("refContent").replaceChildren(interactive(d));$("refReader").hidden=false;$("refReader").scrollIntoView({block:"nearest"});}
 const folders=[
  ["Бухгалтерский учёт",/^Типовые проводки|^Счета Дт/],
  ["Налоги и отчётность",/^Налоги|^Ставки НДС/],
@@ -657,7 +657,7 @@ const folders=[
  ["Зарплата и сотрудники",/^Хозяйственные операции — зарплата/],
  ["Работа в 1С",/^Работа в 1С/]
 ];
-let folder=null;
+let folder=null;const taxFolder=["Формы ФНО",/^$/];
 function shortTitle(d){return d.title.replace(/^Хозяйственные операции — |^Банк и касса — |^Работа в 1С — /,"").replace(/^./,c=>c.toUpperCase());}
 function listRow(title,isFolder,action,count){
  const b=node("button");b.type="button";b.className="ref-nav-row";
@@ -667,18 +667,36 @@ function listRow(title,isFolder,action,count){
  if(count!==undefined){const n=node("small",String(count));b.append(n);}
  const arrow=node("span","›");arrow.className="ref-nav-arrow";arrow.setAttribute("aria-hidden","true");b.append(arrow);b.onclick=action;return b;
 }
+const taxForms=[
+ ["100.00","КПН",["Налогооблагаемый доход после корректировок и вычетов","Ставка КПН, %","Зачитываемые суммы и авансы"],[0,20,0],v=>v[0]*v[1]/100-v[2]],
+ ["200.00","ИПН и социальный налог",["ИПН к перечислению (по регистрам)","Социальный налог к перечислению (по регистрам)"],[0,0],v=>v[0]+v[1]],
+ ["300.00","НДС",["Облагаемый оборот 16% без НДС","Облагаемый оборот 5% без НДС","Прочий начисленный НДС с учётом корректировок","НДС, разрешённый к зачёту"],[0,0,0,0],v=>v[0]*.16+v[1]*.05+v[2]-v[3]],
+ ["910.00","Упрощённая декларация",["Налоговая база после применимых корректировок","Применимая ставка, %"],[0,4],v=>v[0]*v[1]/100]
+];
+function showTax(f){
+ current=null;const root=$("refContent");root.replaceChildren(node("h2","ФНО "+f[0]+" — "+f[1]),node("p","2026 · Предварительный расчёт, не официальная декларация. Строки ФНО и приложения пока не реализованы."));
+ const period=node("select");for(const p of (f[0]==="100.00"?["2026 год"]:f[0]==="910.00"?["1 полугодие","2 полугодие"]:["1 квартал","2 квартал","3 квартал","4 квартал"])){period.append(node("option",p));}period.setAttribute("aria-label","Налоговый период");root.append(period);
+ const inputs=[];for(let i=0;i<f[2].length;i++){const label=node("label"),input=node("input");input.type="number";input.min="0";input.step="0.01";input.value=String(f[3][i]);label.append(node("span",f[2][i]),input);label.className="tax-field";root.append(label);inputs.push(input);}
+ const result=node("p");result.className="tax-result";result.setAttribute("aria-live","polite");root.append(result);
+ function calc(){const v=inputs.map(x=>Number(x.value));if(inputs.some((x,i)=>x.value===""||!x.validity.valid||!Number.isFinite(v[i]))){result.textContent="Проверьте введённые значения";return;}const n=f[4](v);result.textContent=(f[0]==="200.00"?"Итого по двум налогам (без социальных платежей): ":n<0?"Расчётная разница (отрицательная): ":"Предварительный результат: ")+n.toLocaleString("ru-RU",{maximumFractionDigits:2})+" ₸";}
+ inputs.forEach(x=>x.addEventListener("input",calc));calc();
+ const link=node("a","Официальные формы и правила КГД");link.href="https://kgd.gov.kz/ru/news/po-predstavleniyu-nalogovoy-otchetnosti-za-2026-god-1-161486";link.target="_blank";link.rel="noopener noreferrer";root.append(link);
+ $("refReader").hidden=false;for(const id of ["refDownload","refExcel","refPrint"])$(id).hidden=true;$("refReader").scrollIntoView({block:"nearest"});
+}
 function renderLibrary(){
  const list=$("refList");list.replaceChildren();if(!library)return;
  const q=$("refSearch").value.trim().toLocaleLowerCase("ru");
  const matches=d=>!q||[d.title,d.note,...d.rows.flat()].join(" ").toLocaleLowerCase("ru").includes(q);
  const open=d=>{show(d);};
  $("refBack").hidden=!folder||!!q;
+ if(folder===taxFolder||q){for(const f of taxForms)if(!q||f.slice(0,2).join(" ").toLocaleLowerCase("ru").includes(q))list.append(listRow(f[0]+" — "+f[1],false,()=>showTax(f)));if(folder===taxFolder&&!q)return;}
  if(q||folder){
  const docs=library.docs.filter(d=>matches(d)&&(q||folder[1].test(d.title)));
  for(const d of docs)list.append(listRow(shortTitle(d),false,()=>open(d)));
  if(!docs.length)list.append(node("p","Ничего не найдено"));
  }else{
  for(const [index,f] of folders.entries()){const count=library.docs.filter(d=>f[1].test(d.title)).length;if(count){const row=listRow(f[0],true,()=>{folder=f;renderLibrary();},count);const number=node("span",String(index+1)+".");number.className="ref-folder-number";row.prepend(number);list.append(row);}}
+ const taxRow=listRow("Формы ФНО",true,()=>{folder=taxFolder;renderLibrary();},4);const taxNumber=node("span",String(folders.filter(f=>library.docs.some(d=>f[1].test(d.title))).length+1)+".");taxNumber.className="ref-folder-number";taxRow.prepend(taxNumber);list.append(taxRow);
  const other=library.docs.filter(d=>!folders.some(f=>f[1].test(d.title)));for(const d of other)list.append(listRow(shortTitle(d),false,()=>open(d)));
  }
 }
@@ -710,6 +728,7 @@ $("refPrint").onclick=()=>{if(!current)return;const w=window.open("","_blank");i
 #referenceLibrary h3{font-size:16px;font-weight:600}
 #refRefresh{font-size:12px;padding:6px 9px}
 #refStatus{font-size:11px}
+.tax-field{display:grid;gap:5px;margin:14px 0;font-size:14px}.tax-field input,#refContent select{width:100%;box-sizing:border-box;padding:10px;border:1px solid #d9e1eb;border-radius:8px;font-size:16px}.tax-result{font-weight:600;padding:12px;background:#f4f7fa;border-radius:8px}
 #cheatDesk{background:#fff;border-radius:16px}
 #refList{gap:0}
 #refList .ref-nav-row{background:#fff;border:0;border-bottom:1px solid #e8edf2;border-radius:0;box-shadow:none;min-height:48px;font-size:14px}
