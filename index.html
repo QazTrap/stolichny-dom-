@@ -393,10 +393,11 @@ body.is-processing label[for="fileInput"]{pointer-events:none;opacity:.6}
    </div>
    
   </div>
-  <section class="ai-sidebar stoldom-ai-panel" aria-labelledby="aiSidebarTitle" hidden style="display:none!important">
+  <section class="ai-sidebar stoldom-ai-panel" aria-labelledby="aiSidebarTitle">
    <div class="ai-sidebar-head"><strong id="aiSidebarTitle"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3c1 5 3 7 8 9-5 1-7 3-8 8-1-5-3-7-8-8 5-2 7-4 8-9Z"/><path d="M20 2v5M17.5 4.5h5"/></svg> STOLDOM AI</strong><span>В разработке</span></div>
-   <textarea id="aiSidebarPrompt" rows="4" aria-label="Команда для ИИ-бухгалтера" placeholder="Разнеси выписку, определи проводки и статьи ДДС по назначению платежей."></textarea>
-   <button class="btn stoldom-ai-run" id="stoldomAiRun" type="button"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3c1 5 3 7 8 9-5 1-7 3-8 8-1-5-3-7-8-8 5-2 7-4 8-9Z"/><path d="M20 2v5M17.5 4.5h5"/></svg> Выполнить</button>
+   <div class="ai-quick-caption">Чем помочь сегодня?</div>
+   <div class="ai-quick-actions"><button type="button" disabled>Проверить банковскую выписку<span aria-hidden="true">›</span></button><button type="button" disabled>Проверить налоги и отчётность<span aria-hidden="true">›</span></button><button type="button" disabled>Сверить обороты<span aria-hidden="true">›</span></button><button type="button" disabled>Подобрать бухгалтерские проводки<span aria-hidden="true">›</span></button><button type="button" disabled>Проверить контрагента<span aria-hidden="true">›</span></button><button type="button" disabled>Рассчитать заработную плату<span aria-hidden="true">›</span></button></div>
+   <div class="ai-compose"><textarea id="aiSidebarPrompt" rows="2" disabled aria-label="Команда для ИИ-бухгалтера" placeholder="Задайте бухгалтерский вопрос..."></textarea><button id="stoldomAiRun" type="button" disabled aria-label="Отправить вопрос"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="9"/><path d="M12 16V8m-4 4 4-4 4 4"/></svg></button></div>
    <small id="stoldomAiStatus" role="status" hidden></small>
    <div hidden style="display:none!important"><button class="btn ai-sidebar-act" id="openReconciliation" type="button">Создать акт сверки</button></div>
   </section>
@@ -776,6 +777,15 @@ $("refPrint").onclick=()=>{if(!current)return;const w=window.open("","_blank");i
 .stoldom-ai-panel textarea::placeholder{color:#8993a0;opacity:0.8}
 .stoldom-ai-panel .stoldom-ai-run{display:flex;justify-content:center;align-items:center;gap:7px;background:#2563a8;color:#fff;border:1px solid #2563a8;border-radius:9px;min-height:44px;font-size:14px;text-align:center}
 .stoldom-ai-panel .stoldom-ai-run:hover{background:#20578f}
+.stoldom-ai-panel .ai-sidebar-head strong svg{color:#b99438}
+.stoldom-ai-panel .ai-quick-caption{font-size:12px;color:#78818d}
+.stoldom-ai-panel .ai-quick-actions{display:grid;gap:6px}
+.stoldom-ai-panel .ai-quick-actions button{display:flex;align-items:center;justify-content:space-between;gap:6px;text-align:left;width:100%;min-height:36px;padding:8px 10px;border:1px solid #e0e5eb;border-radius:9px;background:#fff;color:#687484;font:inherit;font-size:12px;cursor:default;opacity:1}
+.stoldom-ai-panel .ai-quick-actions button span{font-size:18px;color:#9ba4af;line-height:1}
+.stoldom-ai-panel .ai-compose{display:flex;align-items:center;gap:4px;border:1px solid #e0e5eb;border-radius:12px;padding:5px 7px;min-width:0}
+.stoldom-ai-panel .ai-compose textarea{border:0;min-height:44px;resize:none;padding:5px;background:transparent;opacity:1;min-width:0}
+.stoldom-ai-panel .ai-compose button{border:0;background:transparent;color:#9ba4af;padding:4px;flex:none;cursor:default}
+
 @media(max-width:600px){.stoldom-ai-panel textarea{font-size:16px}}
 </style>
 <script>
