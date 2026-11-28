@@ -673,6 +673,11 @@ const taxForms=[
  ["300.00","НДС",["Облагаемый оборот 16% без НДС","Облагаемый оборот 5% без НДС","Прочий начисленный НДС с учётом корректировок","НДС, разрешённый к зачёту"],[0,0,0,0],v=>v[0]*.16+v[1]*.05+v[2]-v[3]],
  ["910.00","Упрощённая декларация",["Налоговая база после применимых корректировок","Применимая ставка, %"],[0,4],v=>v[0]*v[1]/100]
 ];
+function fnoRulesPanel(root){
+ const panel=node("div"),button=node("button","Обновить правила"),status=node("p");button.type="button";status.setAttribute("aria-live","polite");panel.append(button,status);root.append(panel);
+ for(const [name,url] of [["Әділет","https://adilet.zan.kz/rus"],["Эталонный банк НПА","https://zan.gov.kz/"],["Минфин РК","https://www.gov.kz/memleket/entities/minfin?lang=ru"]]){const a=node("a",name);a.href=url;a.target="_blank";a.rel="noopener noreferrer";panel.append(a,node("p"));}
+ button.onclick=async()=>{button.disabled=true;status.textContent="Проверяем официальные страницы…";try{const r=await fetch("/api/fno/rules",{cache:"no-store"});if(!r.ok)throw Error();const d=await r.json();status.replaceChildren(node("p","Проверка: "+new Date(d.checkedAt).toLocaleString("ru-RU")));for(const x of d.sources){const a=node("a",x.name);a.href=x.url;a.target="_blank";a.rel="noopener noreferrer";status.append(a,node("p",({baseline:"Первая проверка",unchanged:"Страница не изменилась",changed:"Страница изменилась — требуется проверка редакции",unavailable:"Источник недоступен"})[x.status]));}status.append(node("p","Проверка страниц не подтверждает актуальность формул. Расчёты автоматически не изменяются."));}catch{status.textContent="Проверка недоступна. Попробуйте позже.";}finally{button.disabled=false;}};
+}
 function showTax(f){
  current=null;const root=$("refContent");root.replaceChildren(node("h2","ФНО "+f[0]+" — "+f[1]),node("p","2026 · Предварительный расчёт, не официальная декларация. Строки ФНО и приложения пока не реализованы."));
  const period=node("select");for(const p of (f[0]==="100.00"?["2026 год"]:f[0]==="910.00"?["1 полугодие","2 полугодие"]:["1 квартал","2 квартал","3 квартал","4 квартал"])){period.append(node("option",p));}period.setAttribute("aria-label","Налоговый период");root.append(period);
@@ -680,7 +685,7 @@ function showTax(f){
  const result=node("p");result.className="tax-result";result.setAttribute("aria-live","polite");root.append(result);
  function calc(){const v=inputs.map(x=>Number(x.value));if(inputs.some((x,i)=>x.value===""||!x.validity.valid||!Number.isFinite(v[i]))){result.textContent="Проверьте введённые значения";return;}const n=f[4](v);result.textContent=(f[0]==="200.00"?"Итого по двум налогам (без социальных платежей): ":n<0?"Расчётная разница (отрицательная): ":"Предварительный результат: ")+n.toLocaleString("ru-RU",{maximumFractionDigits:2})+" ₸";}
  inputs.forEach(x=>x.addEventListener("input",calc));calc();
- const link=node("a","Официальные формы и правила КГД");link.href="https://kgd.gov.kz/ru/news/po-predstavleniyu-nalogovoy-otchetnosti-za-2026-god-1-161486";link.target="_blank";link.rel="noopener noreferrer";root.append(link);
+ const link=node("a","Официальные формы и правила КГД");link.href="https://kgd.gov.kz/ru/news/po-predstavleniyu-nalogovoy-otchetnosti-za-2026-god-1-161486";link.target="_blank";link.rel="noopener noreferrer";root.append(link);fnoRulesPanel(root);
  $("refReader").hidden=false;for(const id of ["refDownload","refExcel","refPrint"])$(id).hidden=true;$("refReader").scrollIntoView({block:"nearest"});
 }
 function renderLibrary(){
@@ -689,6 +694,7 @@ function renderLibrary(){
  const matches=d=>!q||[d.title,d.note,...d.rows.flat()].join(" ").toLocaleLowerCase("ru").includes(q);
  const open=d=>{show(d);};
  $("refBack").hidden=!folder||!!q;
+ if(folder===taxFolder&&!q)fnoRulesPanel(list);
  if(folder===taxFolder||q){for(const f of taxForms)if(!q||f.slice(0,2).join(" ").toLocaleLowerCase("ru").includes(q))list.append(listRow(f[0]+" — "+f[1],false,()=>showTax(f)));if(folder===taxFolder&&!q)return;}
  if(q||folder){
  const docs=library.docs.filter(d=>matches(d)&&(q||folder[1].test(d.title)));
