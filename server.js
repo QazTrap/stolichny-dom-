@@ -71,5 +71,22 @@ app.get("/",(_req,res)=>{
   res.set("Cache-Control","no-store");
   res.sendFile(path.join(__dirname,"index.html"));
 });
+
+// Public official-source monitoring; no taxpayer data is sent.
+const fnoSources=[["КГД — правила ФНО 2026","https://kgd.gov.kz/ru/news/po-predstavleniyu-nalogovoy-otchetnosti-za-2026-god-1-161486"],["КГД — формы 2026","https://kgd.gov.kz/ru/pages/page-kgd/FNO%202026"]];
+const fnoPrevious=new Map();let fnoCache=null,fnoPending=null;
+async function checkFno(){
+ if(fnoPending)return fnoPending;
+ fnoPending=Promise.all(fnoSources.map(async ([name,url])=>{
+ try{const response=await fetch(url,{signal:AbortSignal.timeout(15000),redirect:"error"});if(!response.ok)throw Error("HTTP "+response.status);
+ const reader=response.body.getReader();let size=0;const parts=[];while(true){const {done,value}=await reader.read();if(done)break;size+=value.length;if(size>8000000){await reader.cancel();throw Error("size");}parts.push(Buffer.from(value));}
+ const hash=createHash("sha256").update(Buffer.concat(parts)).digest("hex");const old=fnoPrevious.get(url);fnoPrevious.set(url,hash);
+ return {name,url,status:!old?"baseline":old===hash?"unchanged":"changed",checkedAt:new Date().toISOString()};
+ }catch{return {name,url,status:"unavailable"};}
+ })).then(sources=>{fnoCache={checkedAt:new Date().toISOString(),sources};return fnoCache;}).finally(()=>{fnoPending=null;});return fnoPending;
+}
+app.get("/api/fno/rules",async (_req,res)=>{res.set("Cache-Control","no-store");res.json(fnoCache&&Date.now()-Date.parse(fnoCache.checkedAt)<60000?fnoCache:await checkFno());});
+const fnoTimer=setInterval(()=>{checkFno().catch(()=>{});},86400000);fnoTimer.unref();
+
 app.listen(PORT,()=>console.log("STOLDOM.SITE listening on port "+PORT));
 
