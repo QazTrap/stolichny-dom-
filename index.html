@@ -396,14 +396,14 @@ body.is-processing label[for="fileInput"]{pointer-events:none;opacity:.6}
   <section class="ai-sidebar stoldom-ai-panel" aria-labelledby="aiSidebarTitle">
    <div class="ai-sidebar-head"><strong id="aiSidebarTitle"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3c1 5 3 7 8 9-5 1-7 3-8 8-1-5-3-7-8-8 5-2 7-4 8-9Z"/><path d="M20 2v5M17.5 4.5h5"/></svg> STOLDOM AI</strong><span>В разработке</span></div>
    <div class="ai-quick-caption">Чем помочь сегодня?</div>
-   <div class="ai-quick-actions"><button type="button" disabled>Проверить банковскую выписку<span aria-hidden="true">›</span></button><button type="button" disabled>Проверить налоги и отчётность<span aria-hidden="true">›</span></button><button type="button" disabled>Сверить обороты<span aria-hidden="true">›</span></button><button type="button" disabled>Подобрать бухгалтерские проводки<span aria-hidden="true">›</span></button><button type="button" disabled>Проверить контрагента<span aria-hidden="true">›</span></button><button type="button" disabled>Рассчитать заработную плату<span aria-hidden="true">›</span></button></div>
-   <div class="ai-compose"><textarea id="aiSidebarPrompt" rows="2" disabled aria-label="Команда для ИИ-бухгалтера" placeholder="Задайте бухгалтерский вопрос..."></textarea><button id="stoldomAiRun" type="button" disabled aria-label="Отправить вопрос"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="9"/><path d="M12 16V8m-4 4 4-4 4 4"/></svg></button></div>
+   <div class="ai-quick-actions"><button type="button" disabled>Собрать ФНО<span aria-hidden="true">›</span></button><button type="button" disabled>Проверить учёт и регистры<span aria-hidden="true">›</span></button><button type="button" disabled>Сверка взаиморасчётов<span aria-hidden="true">›</span></button><button type="button" disabled>Закрытие года<span aria-hidden="true">›</span></button></div>
+   <div class="ai-compose"><textarea id="aiSidebarPrompt" rows="2" disabled aria-label="Команда для ИИ-бухгалтера" placeholder="Задайте бухгалтерский вопрос..."></textarea><div class="ai-compose-tools"><button type="button" disabled aria-label="Прикрепить файлы" title="Файлы — в разработке"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21 11-8.5 8.5a5 5 0 0 1-7-7l9-9a3.5 3.5 0 0 1 5 5l-9 9a2 2 0 0 1-3-3l8-8"/></svg></button><button type="button" disabled aria-label="Голосовой помощник Live" title="Live — в разработке"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M4 10v4m4-7v10m4-14v18m4-14v10m4-7v4"/></svg> Live</button><button id="stoldomAiRun" type="button" disabled aria-label="Отправить вопрос"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="9"/><path d="M12 16V8m-4 4 4-4 4 4"/></svg></button></div></div>
    <small id="stoldomAiStatus" role="status" hidden></small>
    <div hidden style="display:none!important"><button class="btn ai-sidebar-act" id="openReconciliation" type="button">Создать акт сверки</button></div>
   </section>
   <div class="company"><strong>Данные компании</strong><span class="muted">После загрузки выписки — над таблицей операций</span></div>
   <button type="button" id="cheatOpen" class="btn outline" style="width:100%;white-space:normal;justify-content:flex-start;margin:8px 0" aria-haspopup="dialog"><svg class="ui-icon" aria-hidden="true" style="color:#E5A900;stroke:#E5A900"><use href="#ic-folder"></use></svg> Шпаргалки бухгалтера</button>
-  <div class="support">Поддержка<br>support@stoldom.site</div>
+  <a class="support stoldom-support-link" href="mailto:support@stoldom.site"><svg class="ui-icon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 14v-3a9 9 0 0 1 18 0v3M3 13h2a2 2 0 0 1 2 2v2a2 2 0 0 1-2 2H3zm18 0h-2a2 2 0 0 0-2 2v2a2 2 0 0 0 2 2h2zm0 4v1a3 3 0 0 1-3 3h-4"/></svg><span>STOLDOM Support</span></a>
  </aside>
  <main>
   <div class="heading">
@@ -786,6 +786,14 @@ $("refPrint").onclick=()=>{if(!current)return;const w=window.open("","_blank");i
 .stoldom-ai-panel .ai-compose textarea{border:0;min-height:44px;resize:none;padding:5px;background:transparent;opacity:1;min-width:0}
 .stoldom-ai-panel .ai-compose button{border:0;background:transparent;color:#9ba4af;padding:4px;flex:none;cursor:default}
 
+.stoldom-ai-panel .ai-compose{display:flex;flex-direction:column;align-items:stretch;gap:2px}
+.stoldom-ai-panel .ai-compose-tools{display:flex;align-items:center;gap:5px;min-width:0}
+.stoldom-ai-panel .ai-compose-tools button{display:inline-flex;align-items:center;justify-content:center;gap:4px;font:inherit;font-size:12px;min-height:32px}
+.stoldom-ai-panel .ai-compose-tools #stoldomAiRun{margin-left:auto}
+.stoldom-ai-panel .ai-compose-tools button:disabled{opacity:1}
+aside .stoldom-support-link{display:flex;align-items:center;gap:9px;padding:10px 12px;color:#334563;font-weight:600;text-decoration:none;border-radius:9px;margin-top:4px}
+aside .stoldom-support-link:hover{background:#f2f7ff}
+aside .stoldom-support-link svg{flex:none}
 @media(max-width:600px){.stoldom-ai-panel textarea{font-size:16px}}
 </style>
 <script>
