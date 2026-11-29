@@ -800,6 +800,29 @@ aside .stoldom-support-link svg{flex:none}
 (function(){const button=document.getElementById("stoldomAiRun"),status=document.getElementById("stoldomAiStatus");button.addEventListener("click",()=>{status.hidden=false;status.textContent="STOLDOM AI пока в разработке. OpenAI API ещё не подключён. Данные не отправлены.";});})();
 </script>
 <dialog id="exportAccessDialog" style="max-width:360px;width:90%;border:1px solid #d9e2eb;border-radius:12px;padding:20px"><form id="exportAccessForm" style="display:grid;gap:12px"><strong>Закрытый экспорт JSON</strong><label for="exportAccessInput">Код доступа</label><input id="exportAccessInput" type="password" autocomplete="off" required style="width:100%;box-sizing:border-box;padding:10px"><small id="exportAccessStatus" role="status" style="color:#b42318"></small><div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn outline" type="button" id="exportAccessCancel">Отмена</button><button class="btn" type="submit" id="exportAccessSubmit">Войти</button></div></form></dialog><dialog id="edsLoginDialog" style="width:min(92vw,390px);border:1px solid #dce5f1;border-radius:14px;padding:22px;color:#102044"><form method="dialog" style="display:grid;gap:12px"><strong style="font-size:20px">Вход по ЭЦП НУЦ РК</strong><p style="margin:0">При первом подтверждённом входе будет создан личный кабинет.</p><p style="margin:0;color:#65748b">Для работы на компьютере потребуется NCALayer. Закрытый ключ и пароль не загружаются на сайт.</p><p role="status" style="margin:0;color:#65748b">Авторизация пока недоступна: серверная проверка подписи и база аккаунтов ещё не подключены.</p><button class="btn primary" type="button" disabled>Войти по ЭЦП</button><button class="btn outline" value="cancel">Закрыть</button></form></dialog><script>document.getElementById("edsLoginOpen").addEventListener("click",()=>document.getElementById("edsLoginDialog").showModal());</script>
+
+<style id="stoldom-liquid-glass-v1">
+:root{--lg-white:rgba(255,255,255,.76);--lg-edge:rgba(161,181,207,.48);--lg-shadow:inset 0 1px 1px rgba(255,255,255,.98),inset 0 -1px 1px rgba(165,187,216,.16),0 4px 14px rgba(32,59,94,.07)}
+body{background:radial-gradient(ellipse at 84% 0%,#dceaff 0%,transparent 42%),radial-gradient(ellipse at 5% 78%,#e7effa 0%,transparent 40%),#f5f8fd;background-attachment:fixed}
+.top,aside,.stat,.statement-balances,.statement-company,.tablecard,.company,.kgd-card,.workspace-busy-card,.ai-sidebar.stoldom-ai-panel,.statement-date-popup,dialog,#cheatDesk{
+ background:linear-gradient(155deg,rgba(255,255,255,.85),rgba(255,255,255,.64));border-color:var(--lg-edge);box-shadow:var(--lg-shadow)
+}
+.top,aside,.statement-date-popup,dialog{background-color:var(--lg-white);-webkit-backdrop-filter:blur(18px) saturate(145%);backdrop-filter:blur(18px) saturate(145%)}
+.stat,.statement-company,.company,.kgd-card,.workspace-busy-card,.ai-sidebar.stoldom-ai-panel,.statement-date-popup,dialog,#cheatDesk{border-radius:20px}
+.tablecard{border-radius:16px}
+.btn,.chip,.nav,.ledger-visibility-toggle,aside .stoldom-support-link,.date-trigger,.statement-range-apply,.kgd-sign-out,#showAllFilters,#refBack,.statement-month-select{
+ border:1px solid var(--lg-edge);border-radius:12px;background:linear-gradient(150deg,rgba(255,255,255,.94),rgba(232,241,253,.66));box-shadow:inset 0 1px 1px #fff,0 2px 5px rgba(38,70,110,.06)
+}
+.btn.primary,.nav.active,.chip.active,.statement-range-apply{background:linear-gradient(155deg,#419cf4,#1269cb);color:#fff;border-color:rgba(14,94,185,.64);box-shadow:inset 0 1px 1px rgba(255,255,255,.48),0 3px 9px rgba(20,120,232,.17)}
+.btn.outline,.chip:not(.active),.nav:not(.active),aside .stoldom-support-link{color:#334563}
+.btn:not(:disabled):active,.chip:not(:disabled):active,.nav:active,aside .stoldom-support-link:active{filter:brightness(.96)}
+.btn:disabled,.chip:disabled{box-shadow:none}
+#refList .ref-nav-row{background:linear-gradient(140deg,rgba(255,255,255,.9),rgba(242,247,254,.7));border-bottom-color:rgba(166,185,207,.32)}
+#refContent .ref-accordion details,#refContent .ref-vat-calc{background:linear-gradient(140deg,#ffffffdb,#edf4ffb3);border-color:var(--lg-edge);border-radius:14px}
+@media(prefers-reduced-transparency:reduce){.top,aside,.statement-date-popup,dialog{background:#fff;-webkit-backdrop-filter:none;backdrop-filter:none}}
+@media print{body{background:#fff}.tablecard,dialog{background:#fff;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}}
+/* No per-row blur or animations: ledger selection and scrolling stay unchanged. */
+</style>
 </body></html>
 
 
