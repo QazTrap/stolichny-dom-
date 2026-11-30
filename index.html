@@ -403,7 +403,7 @@ body.is-processing label[for="fileInput"]{pointer-events:none;opacity:.6}
   </section>
   <div class="company"><strong>Данные компании</strong><span class="muted">После загрузки выписки — над таблицей операций</span></div>
   <button type="button" id="cheatOpen" class="btn outline" style="width:100%;white-space:normal;justify-content:flex-start;margin:8px 0" aria-haspopup="dialog"><svg class="ui-icon" aria-hidden="true" style="color:#E5A900;stroke:#E5A900"><use href="#ic-folder"></use></svg> Шпаргалки бухгалтера</button>
-  <a class="support stoldom-support-link" href="mailto:support@stoldom.site"><svg class="ui-icon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 14v-3a9 9 0 0 1 18 0v3M3 13h2a2 2 0 0 1 2 2v2a2 2 0 0 1-2 2H3zm18 0h-2a2 2 0 0 0-2 2v2a2 2 0 0 0 2 2h2zm0 4v1a3 3 0 0 1-3 3h-4"/></svg><span>STOLDOM Support</span></a>
+  <div class="support stoldom-support-text"><a href="mailto:support@stoldom.site">Поддержка</a><a href="https://stoldom.site/">stoldom.site</a></div>
  </aside>
  <main>
   <div class="heading">
@@ -585,9 +585,9 @@ document.querySelectorAll('.ai-sidebar [data-ai-prompt]').forEach(function(butto
 <style>
 #cheatDesk{width:min(880px,94vw);max-height:85vh;border:1px solid #d9e1eb;border-radius:16px;padding:22px;background:#fff;color:#24354a;overflow:auto;box-shadow:0 20px 70px #14294a26}#cheatDesk::backdrop{background:#14294a55}#cheatGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(145px,1fr));gap:12px;margin-top:16px}#cheatGrid article{min-width:0;border:1px solid #e1e7ef;border-radius:12px;padding:12px;background:#f8fafc;display:grid;gap:8px}#cheatGrid strong{overflow-wrap:anywhere;font-size:13px}#cheatGrid .cheatIcon{font-size:32px;text-align:center}#cheatGrid button{font-size:12px;padding:6px}#cheatDrop{border:1px dashed #aebfd4;border-radius:10px;padding:20px;text-align:center;margin:14px 0}#cheatDrop.drag{background:#e6effa}#cheatStatus{font-size:12px;color:#64748b}#cheatDesk .cheatActions{display:flex;gap:6px;flex-wrap:wrap}
 </style>
-<dialog id="cheatDesk" aria-labelledby="cheatTitle"><div class="recon-dialog-head"><div><h2 id="cheatTitle">Шпаргалки бухгалтера</h2><p>Личный рабочий стол</p></div><button id="cheatClose" type="button" aria-label="Закрыть">×</button></div>
+<dialog id="cheatDesk" aria-labelledby="cheatTitle"><div class="recon-dialog-head"><div><h2 id="cheatTitle">Шпаргалки бухгалтера</h2><p>Личный рабочий стол</p></div><button id="cheatClose" type="button" aria-label="Закрыть"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
 <p class="muted">Файлы хранятся только в этом браузере. Не синхронизируются между устройствами; очистка данных сайта может удалить их.</p>
-<section id="referenceLibrary" style="margin:16px 0"><div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap"><h3>Справочники STOLDOM</h3><button id="refRefresh" class="btn outline" type="button">↻ Обновить справочники</button></div><p id="refStatus" class="muted" role="status"></p><input id="refSearch" type="search" placeholder="Поиск по справочникам" aria-label="Поиск по справочникам"><button id="refBack" type="button" hidden>‹ Все папки</button><div id="refList"></div><section id="refReader" hidden style="margin-top:16px;border:1px solid #d9e1eb;border-radius:12px;padding:16px"><div style="display:flex;justify-content:space-between;gap:8px"><strong>Просмотр справочника</strong><button class="btn outline" id="refClose" type="button">Закрыть</button></div><div id="refContent" style="overflow:auto"></div><div style="display:flex;gap:8px;flex-wrap:wrap"><button id="refDownload" class="btn outline" type="button">Скачать HTML</button><button id="refExcel" class="btn outline" type="button">Скачать Excel</button><button id="refPrint" class="btn outline" type="button">Печать / PDF</button></div></section></section><h3>Мои файлы</h3><div id="cheatDrop"><button id="cheatAdd" class="btn primary" type="button">+ Добавить файлы</button><input id="cheatFiles" type="file" multiple accept=".pdf,.xls,.xlsx,.xlsm,.csv,.doc,.docx,.txt,.png,.jpg,.jpeg,.webp,.gif" hidden><p>или перетащите сюда PDF, Excel, Word и изображения</p></div>
+<section id="referenceLibrary" style="margin:16px 0"><div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap"><h3>Справочники STOLDOM</h3><button id="refRefresh" class="btn outline" type="button">↻ Обновить справочники</button></div><p id="refStatus" class="muted" role="status"></p><div class="ref-search-field"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ic-search"></use></svg><input id="refSearch" type="search" placeholder="Поиск по справочникам" aria-label="Поиск по справочникам"></div><button id="refBack" type="button" hidden>‹ Все папки</button><div id="refList"></div><section id="refReader" hidden style="margin-top:16px;border:1px solid #d9e1eb;border-radius:12px;padding:16px"><div style="display:flex;justify-content:space-between;gap:8px"><strong>Просмотр справочника</strong><button class="btn outline" id="refClose" type="button">Закрыть</button></div><div id="refContent" style="overflow:auto"></div><div style="display:flex;gap:8px;flex-wrap:wrap"><button id="refDownload" class="btn outline" type="button">Скачать HTML</button><button id="refExcel" class="btn outline" type="button">Скачать Excel</button><button id="refPrint" class="btn outline" type="button">Печать / PDF</button></div></section></section><h3>Мои файлы</h3><div id="cheatDrop"><button id="cheatAdd" class="btn primary" type="button">+ Добавить файлы</button><input id="cheatFiles" type="file" multiple accept=".pdf,.xls,.xlsx,.xlsm,.csv,.doc,.docx,.txt,.png,.jpg,.jpeg,.webp,.gif" hidden><p>или перетащите сюда PDF, Excel, Word и изображения</p></div>
 <div id="cheatStatus" role="status" aria-live="polite"></div><div id="cheatGrid"></div></dialog>
 <script>
 (function(){
@@ -666,7 +666,7 @@ function listRow(title,isFolder,action,count){
  if(isFolder){const use=document.createElementNS(svg.namespaceURI,"use");use.setAttribute("href","#ic-folder");svg.append(use);}else{const p=document.createElementNS(svg.namespaceURI,"path");p.setAttribute("d","M6 3h8l4 4v14H6z M14 3v5h4 M9 12h6 M9 16h6");svg.append(p);}
  const label=node("span",title);label.className="ref-nav-label";b.append(svg,label);
  if(count!==undefined){const n=node("small",String(count));b.append(n);}
- const arrow=node("span","›");arrow.className="ref-nav-arrow";arrow.setAttribute("aria-hidden","true");b.append(arrow);b.onclick=action;return b;
+ const arrow=document.createElementNS(svg.namespaceURI,"svg");arrow.setAttribute("viewBox","0 0 16 16");arrow.setAttribute("class","ref-nav-arrow");arrow.setAttribute("aria-hidden","true");const path=document.createElementNS(svg.namespaceURI,"path");path.setAttribute("d","M6 3l5 5-5 5");arrow.append(path);b.append(arrow);b.onclick=action;return b;
 }
 const taxForms=[
  ["100.00","КПН",["Налогооблагаемый доход после корректировок и вычетов","Ставка КПН, %","Зачитываемые суммы и авансы"],[0,20,0],v=>v[0]*v[1]/100-v[2]],
@@ -822,6 +822,29 @@ body{background:radial-gradient(ellipse at 84% 0%,#dceaff 0%,transparent 42%),ra
 @media(prefers-reduced-transparency:reduce){.top,aside,.statement-date-popup,dialog{background:#fff;-webkit-backdrop-filter:none;backdrop-filter:none}}
 @media print{body{background:#fff}.tablecard,dialog{background:#fff;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}}
 /* No per-row blur or animations: ledger selection and scrolling stay unchanged. */
+</style>
+<style id="stoldom-cheat-glass-v2">
+#cheatDesk{background:linear-gradient(145deg,#f8faffee,#e8effad9);border-radius:22px;scrollbar-width:thin;scrollbar-color:#aab8ca transparent;box-shadow:0 22px 64px #182e4c26,inset 0 1px 1px #fff}
+#cheatDesk #cheatClose{display:grid;place-items:center;flex:0 0 38px;width:38px;height:38px;min-width:38px;min-height:38px;padding:0;margin:0;border:1px solid #ffffffc9;border-radius:11px;background:linear-gradient(150deg,#ffffffed,#e4edf9df);color:#334563;line-height:1;box-shadow:inset 0 1px 1px #fff,0 2px 7px #324e7112}
+#cheatDesk #cheatClose svg{display:block;flex:none;margin:0;padding:0}
+#cheatDesk .ref-search-field{position:relative;margin:6px 0 14px;min-width:0}
+#cheatDesk .ref-search-field>.ui-icon{position:absolute;left:13px;top:50%;transform:translateY(-50%);pointer-events:none;color:#647995}
+#cheatDesk #refSearch{display:block;margin:0;padding:11px 14px 11px 40px;border-radius:12px;background:linear-gradient(145deg,#ffffffed,#f4f7fce6);border:1px solid #c9d6e780;box-shadow:inset 0 1px 1px #fff,0 3px 10px #334e7210;min-height:44px}
+#cheatDesk #refList{display:flex;flex-direction:column;gap:7px;padding:12px;border:1px solid #ffffffd9;border-radius:20px;background:linear-gradient(150deg,#e9f1ff99,#e0eaf8a6);box-shadow:inset 0 1px 2px #fff,0 5px 16px #334e7210}
+#cheatDesk #refList:empty{display:none}
+#cheatDesk #refList .ref-nav-row{display:flex;align-items:center;gap:13px;min-height:46px;padding:10px 14px;border:1px solid #ffffffeb;border-radius:13px;background:linear-gradient(145deg,#ffffffed,#f1f5fce6);color:#24354a;font-size:14px;font-weight:600;line-height:1.4;box-shadow:inset 0 1px 1px #fff,0 2px 5px #334e7210}
+#cheatDesk .ref-folder-number{min-width:19px;color:#687c98;text-align:center;font-weight:500}
+#cheatDesk .ref-folder-icon{color:#e5a900;stroke:#e5a900;fill:none;width:24px;height:24px}
+#cheatDesk .ref-nav-arrow{width:16px;height:16px;flex:0 0 16px;display:block;fill:none;stroke:#627894;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+#cheatDesk #refList .ref-nav-row small{min-width:32px;text-align:center;padding:3px 9px;background:#dce6f6;border-radius:20px;color:#526c8d;font-weight:600;font-variant-numeric:tabular-nums}
+#cheatDesk #refList .ref-nav-row:active,#cheatDesk #cheatClose:active{background:#dce8f8;box-shadow:inset 0 1px 3px #334e7218}
+#cheatDesk #refList .ref-nav-row:focus-visible,#cheatDesk #cheatClose:focus-visible{outline:2px solid #3478d4;outline-offset:2px}
+@media(hover:hover){#cheatDesk #refList .ref-nav-row:hover,#cheatDesk #cheatClose:hover{background:linear-gradient(145deg,#fff,#eaf2ff)}}
+aside .stoldom-support-text{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;padding:8px 4px;font-size:12px;color:#64748b;background:none;border:0;box-shadow:none}
+aside .stoldom-support-text a{color:inherit;text-decoration:none}
+aside .stoldom-support-text a:hover,aside .stoldom-support-text a:focus-visible{text-decoration:underline;color:#245eaa}
+@media(max-width:600px){#cheatDesk{border-radius:18px}#cheatDesk #refList{padding:8px;gap:6px;border-radius:16px}#cheatDesk #refList .ref-nav-row{gap:8px;padding:10px 8px;font-size:13px}#cheatDesk .ref-folder-number{min-width:15px}#cheatDesk .ref-folder-icon{width:21px;height:21px}#cheatDesk #refList .ref-nav-row small{min-width:25px;padding:3px 6px}}
+@media(max-width:720px){aside .stoldom-support-text{flex:0 0 auto;white-space:nowrap;padding:6px}}
 </style>
 </body></html>
 
