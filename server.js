@@ -121,5 +121,33 @@ const fnoTimer=setInterval(()=>{checkFno().catch(()=>{});},86400000);fnoTimer.un
  app.get(exchangePath+"/snapshot",exchangeSlot,(req,res)=>req.exchangeSlot.snapshot?res.json(req.exchangeSlot.snapshot):res.sendStatus(404));
  const exchangeTimer=setInterval(()=>{for(const [k,v] of exchange)if(v.expires<Date.now())exchange.delete(k);},60000);exchangeTimer.unref();
 
+
+const {randomBytes}=require("node:crypto");
+const adminSessions=new Map();
+let adminFailures=0,adminWindow=0;
+function adminHeaders(req,res,next){
+ res.set("Cache-Control","no-store");
+ const origin=req.get("Origin");
+ if(origin){if(!exportOrigins.has(origin)&&origin!=="https://stoldom-api-production.up.railway.app")return res.sendStatus(403);
+ res.set("Access-Control-Allow-Origin",origin);res.vary("Origin");}
+ res.set("Access-Control-Allow-Methods","GET, POST, OPTIONS");
+ res.set("Access-Control-Allow-Headers","Authorization, Content-Type");next();
+}
+app.use("/api/admin",adminHeaders);
+app.options("/api/admin/*",(_req,res)=>res.sendStatus(204));
+app.post("/api/admin/login",express.json({limit:"4kb"}),(req,res)=>{
+ const login=process.env.STOLDOM_ADMIN_LOGIN,password=process.env.STOLDOM_ADMIN_PASSWORD;
+ if(!login||!password||password.length<8)return res.status(503).json({error:"Настройте пароль не короче 8 символов"});
+ const now=Date.now();if(now-adminWindow>60000){adminWindow=now;adminFailures=0;}
+ if(adminFailures>=8)return res.status(429).json({error:"Повторите через минуту"});
+ const eq=(a,b)=>timingSafeEqual(createHash("sha256").update(a).digest(),createHash("sha256").update(b).digest());
+ if(typeof req.body?.login!=="string"||typeof req.body?.password!=="string"||!eq(req.body.login,login)||!eq(req.body.password,password)){adminFailures++;return res.status(401).json({error:"Неверный логин или пароль"});}
+ const token=randomBytes(32).toString("hex");adminSessions.set(token,now+8*3600000);res.json({ok:true,token});
+});
+function adminAuth(req,res,next){const token=(req.get("Authorization")||"").replace(/^Bearer /,"");if(!(adminSessions.get(token)>Date.now()))return res.sendStatus(401);req.adminToken=token;next();}
+app.get("/api/admin/session",adminAuth,(_req,res)=>res.json({ok:true}));
+app.post("/api/admin/logout",adminAuth,(req,res)=>{adminSessions.delete(req.adminToken);res.json({ok:true});});
+const adminTimer=setInterval(()=>{for(const [k,v] of adminSessions)if(v<Date.now())adminSessions.delete(k);},60000);adminTimer.unref();
+
 app.listen(PORT,()=>console.log("STOLDOM.SITE listening on port "+PORT));
 
