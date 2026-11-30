@@ -224,6 +224,15 @@
       (!query||C.norm([x.name,x.originalName,x.purpose,x.article,x.docType,x.bin,x.docNumber,x.date,x.comment].join(" ")).includes(query)));
   }
 
+  document.addEventListener("stoldom:owner-match",event=>{
+    const match=event.detail||{};
+    const account=String(company?.account||"").replace(/\s/g,"").toUpperCase();
+    if(!fileLabel||String(company?.bin||"").trim()||account!==match.account||!/^KZ[0-9A-Z]{18}$/.test(account)||!/^\d{12}$/.test(match.bin))return;
+    company={...company,bin:match.bin,binSource:"1c-bank-account"};
+    updateStatementCompany();
+    $("companyMiniBin").title="ИИН/БИН определён по полному ИИК из истории 1С";
+    scheduleSave();
+  });
   function updateStatementCompany(){
     const card=$("statementCompany");
     card.hidden=!fileLabel;
