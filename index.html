@@ -419,7 +419,7 @@ body.is-processing label[for="fileInput"]{pointer-events:none;opacity:.6}
    </div>
   </div>
 
-  <details id="stoldomHistory" style="margin:8px 0;font-size:13px"><summary>История учёта 1С</summary><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:8px 0"><button class="btn outline" type="button" id="stHistoryImport">Загрузить выгрузку 1С</button><input type="file" id="stHistoryFile" accept=".json,.txt" hidden><button class="btn outline" type="button" id="stHistoryDelete">Удалить историю предприятия</button><span id="stHistoryStatus" role="status">История хранится только в этом браузере.</span></div></details>
+  <details id="stoldomHistory" style="margin:8px 0;font-size:13px"><summary>История учёта 1С</summary><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:8px 0"><button class="btn outline" type="button" id="stHistoryImport">Загрузить выгрузку 1С</button><input type="file" id="stHistoryFile" accept=".json,.txt" hidden><button class="btn outline" type="button" id="stHistoryApply">Подобрать Дт/Кт</button><button class="btn outline" type="button" id="stHistoryDelete">Удалить историю предприятия</button><span id="stHistoryStatus" role="status">История хранится только в этом браузере.</span></div></details>
   <details class="statement-company" id="statementCompany" hidden>
    <summary aria-label="Информация о компании из банковской выписки">
     <span class="statement-company-name"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ic-landmark"></use></svg><strong id="companyMiniName">Компания не указана</strong></span>
@@ -573,7 +573,7 @@ body.is-processing label[for="fileInput"]{pointer-events:none;opacity:.6}
 <script src="/kgd-brand.js?v=1" defer></script>
 <script src="/kgd-export.js?v=20261127-labels-stats-page" defer></script>
 <script src="/stoldom-exchange.js?v=1" defer></script>
-<script src="/app.js?v=private-export-20261128" defer></script>
+<script src="/app.js?v=history-20261130" defer></script>
 <script src="/reconciliation.js?v=20261125-act-draft-2" defer></script>
 <script>
 document.querySelectorAll('.ai-sidebar [data-ai-prompt]').forEach(function(button){
