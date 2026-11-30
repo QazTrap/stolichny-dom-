@@ -88,5 +88,38 @@ async function checkFno(){
 app.get("/api/fno/rules",async (_req,res)=>{res.set("Cache-Control","no-store");res.json(fnoCache&&Date.now()-Date.parse(fnoCache.checkedAt)<60000?fnoCache:await checkFno());});
 const fnoTimer=setInterval(()=>{checkFno().catch(()=>{});},86400000);fnoTimer.unref();
 
+
+ // Authenticated, short-lived 1C exchange mailbox. No public accounting data.
+ const exchange = new Map();
+ const exchangeTTL = 15 * 60 * 1000;
+ function exchangeAuth(req,res,next){
+   const key=process.env.STOLDOM_CONNECTOR_KEY;
+   if(!key || key.length<32)return res.status(503).json({error:"Connector not configured"});
+   const digest=v=>createHash("sha256").update(v).digest();
+   if(!timingSafeEqual(digest(req.get("Authorization")||""),digest("Bearer "+key)))return res.sendStatus(401);
+   next();
+ }
+ const exchangePath="/api/1c/:bin";
+ app.use("/api/1c",exportHeaders,(req,res,next)=>{
+   res.set("Access-Control-Allow-Methods","GET, POST, OPTIONS");
+   res.set("Access-Control-Allow-Headers","Authorization, Content-Type");
+   if(req.method==="OPTIONS")return res.sendStatus(204);
+   exchangeAuth(req,res,next);
+ });
+ function exchangeSlot(req,res,next){
+   if(!/^\d{12}$/.test(req.params.bin))return res.sendStatus(400);
+   const k=req.params.bin; let slot=exchange.get(k);
+   if(slot && slot.expires<Date.now()){exchange.delete(k);slot=null;}
+   if(!slot){if(exchange.size>=20)return res.sendStatus(429);slot={expires:Date.now()+exchangeTTL};exchange.set(k,slot);}
+   req.exchangeSlot=slot;next();
+ }
+ app.post(exchangePath+"/snapshot",exchangeSlot,express.json({limit:"20mb"}),(req,res)=>{
+   const d=req.body;
+   if(String(d?.organization?.bin)!==req.params.bin || !Array.isArray(d?.postings)||!Array.isArray(d?.contracts)||!Array.isArray(d?.counterparties))return res.sendStatus(400);
+   req.exchangeSlot.snapshot=d;req.exchangeSlot.expires=Date.now()+exchangeTTL;res.json({ok:true,postings:d.postings.length});
+ });
+ app.get(exchangePath+"/snapshot",exchangeSlot,(req,res)=>req.exchangeSlot.snapshot?res.json(req.exchangeSlot.snapshot):res.sendStatus(404));
+ const exchangeTimer=setInterval(()=>{for(const [k,v] of exchange)if(v.expires<Date.now())exchange.delete(k);},60000);exchangeTimer.unref();
+
 app.listen(PORT,()=>console.log("STOLDOM.SITE listening on port "+PORT));
 
