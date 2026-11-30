@@ -50,26 +50,44 @@
         db.close();
         if(snapshot!==ops||owner!==String($("companyBinFull")?.textContent||"").replace(/\D/g,""))return;
         const d=q.result?.data;if(!d){toast("Сначала загрузите выгрузку 1С");return;}
-        const ids=new Map(),rules=new Map();
-        for(const c of d.counterparties||[]){const b=String(c.bin||"");if(!/^\d{12}$/.test(b))continue;if(!ids.has(c.id))ids.set(c.id,b);}
+        const ids=new Map(),rules=new Map(),byKind=new Map();
+        const kind=t=>{
+          t=String(t||"").toLowerCase().replace(/ё/g,"е");
+          if(/возврат.*(процессинг|комисси|услуг.*банк)/.test(t))return "fee-refund";
+          if(/возврат.*(продаж|покупател|товар)/.test(t))return "sale-refund";
+          if(/процессинг/.test(t))return "processing";
+          if(/реклам/.test(t))return "advertising";
+          if(/операци.*карт|обслуживан.*карт/.test(t))return "card-fee";
+          if(/абонентск/.test(t))return "subscription";
+          if(/обработк.*данн/.test(t))return "data-fee";
+          if(/собственн.*(средств|счет)|между.*счет/.test(t))return "own-transfer";
+          if(/продаж.*kaspi|kaspi.*продаж|оплата.*kaspi qr/.test(t))return "sale";
+          return "";
+        };
+        const add=(map,key,pair)=>{if(!map.has(key))map.set(key,new Set());map.get(key).add(pair);};
+        for(const c of d.counterparties||[]){const b=String(c.bin||"").trim();if(/^\d{12}$/.test(b))ids.set(c.id,b);}
         for(const p of d.postings||[]){
           const dt=String(p.debit||""),kt=String(p.credit||"");
           if(p.active!==true||!/^\d{4}$/.test(dt)||!/^\d{4}$/.test(kt)||((dt==="1030")===(kt==="1030")))continue;
           const bs=new Set((p.counterparty_ids||[]).map(id=>ids.get(id)).filter(Boolean));if(bs.size!==1)continue;
-          const key=[...bs][0]+"|"+(dt==="1030"?"Входящее":"Исходящее");
-          if(!rules.has(key))rules.set(key,new Set());rules.get(key).add(dt+"|"+kt);
+          const key=[...bs][0]+"|"+(dt==="1030"?"Входящее":"Исходящее"),pair=dt+"|"+kt;
+          add(rules,key,pair);
+          const k=kind(p.description);if(k)add(byKind,key+"|"+k,pair);
         }
         let changed=0,ambiguous=0;
         for(const x of ops){
           const missing=v=>!String(v||"").trim()||String(v).trim()==="Указать";
           const md=missing(x.debit)&&x.debitSource!=="manual",mk=missing(x.credit)&&x.creditSource!=="manual";
           if(!md&&!mk)continue;
-          const set=rules.get(String(x.bin||"").trim()+"|"+x.direction);
+          const key=String(x.bin||"").trim()+"|"+x.direction,k=kind(x.purpose);
+          const specific=k&&byKind.get(key+"|"+k);
+          const set=k?specific:rules.get(key);
           if(!set||set.size!==1){ambiguous++;continue;}
           const [dt,kt]=[...set][0].split("|");
           if((!md&&String(x.debit)!==dt)||(!mk&&String(x.credit)!==kt)){ambiguous++;continue;}
-          if(md){x.debit=dt;x.debitSource="history";x.debitReason="Предложение по истории 1С; проверить";}
-          if(mk){x.credit=kt;x.creditSource="history";x.creditReason="Предложение по истории 1С; проверить";}
+          const reason=k?"Предложение по совпадению назначения и истории 1С; проверить":"Предложение по истории 1С; проверить";
+          if(md){x.debit=dt;x.debitSource="history";x.debitReason=reason;}
+          if(mk){x.credit=kt;x.creditSource="history";x.creditReason=reason;}
           x.status=C.validateOperation(x);changed++;
         }
         render();scheduleSave();toast("Предложено проводок: "+changed+". Без однозначного совпадения: "+ambiguous);
