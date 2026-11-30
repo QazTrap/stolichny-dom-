@@ -50,7 +50,7 @@
         db.close();
         if(snapshot!==ops||owner!==String($("companyBinFull")?.textContent||"").replace(/\D/g,""))return;
         const d=q.result?.data;if(!d){toast("Сначала загрузите выгрузку 1С");return;}
-        const ids=new Map(),rules=new Map(),byKind=new Map();
+        const ids=new Map(),rules=new Map(),byKind=new Map(),byPurpose=new Map();
         const kind=t=>{
           t=String(t||"").toLowerCase().replace(/ё/g,"е");
           if(/возврат.*(процессинг|комисси|услуг.*банк)/.test(t))return "fee-refund";
@@ -69,23 +69,27 @@
         for(const p of d.postings||[]){
           const dt=String(p.debit||""),kt=String(p.credit||"");
           if(p.active!==true||!/^\d{4}$/.test(dt)||!/^\d{4}$/.test(kt)||((dt==="1030")===(kt==="1030")))continue;
-          const bs=new Set((p.counterparty_ids||[]).map(id=>ids.get(id)).filter(Boolean));if(bs.size!==1)continue;
+          const bs=new Set((p.counterparty_ids||[]).map(id=>ids.get(id)).filter(Boolean));const direction=dt==="1030"?"Входящее":"Исходящее";
+          const k=kind(p.description);
+          if(k)add(byPurpose,direction+"|"+k,dt+"|"+kt);
+          if(bs.size!==1)continue;
           const key=[...bs][0]+"|"+(dt==="1030"?"Входящее":"Исходящее"),pair=dt+"|"+kt;
           add(rules,key,pair);
-          const k=kind(p.description);if(k)add(byKind,key+"|"+k,pair);
+          if(k)add(byKind,key+"|"+k,pair);
         }
         let changed=0,ambiguous=0;
         for(const x of ops){
           const missing=v=>!String(v||"").trim()||String(v).trim()==="Указать";
           const md=missing(x.debit)&&x.debitSource!=="manual",mk=missing(x.credit)&&x.creditSource!=="manual";
           if(!md&&!mk)continue;
-          const key=String(x.bin||"").trim()+"|"+x.direction,k=kind(x.purpose);
+          const key=String(x.bin||"").trim()+"|"+x.direction,k=kind(x.purpose||x.comment);
           const specific=k&&byKind.get(key+"|"+k);
-          const set=k?specific:rules.get(key);
+          const fallback=k&&byPurpose.get(x.direction+"|"+k);
+          const set=k?(specific||fallback):rules.get(key);
           if(!set||set.size!==1){ambiguous++;continue;}
           const [dt,kt]=[...set][0].split("|");
           if((!md&&String(x.debit)!==dt)||(!mk&&String(x.credit)!==kt)){ambiguous++;continue;}
-          const reason=k?"Предложение по совпадению назначения и истории 1С; проверить":"Предложение по истории 1С; проверить";
+          const reason=k?(specific?"Предложение по совпадению назначения и истории 1С; проверить":"Предложение по категории операции без совпадения БИН; обязательно проверить"):"Предложение по истории 1С; проверить";
           if(md){x.debit=dt;x.debitSource="history";x.debitReason=reason;}
           if(mk){x.credit=kt;x.creditSource="history";x.creditReason=reason;}
           x.status=C.validateOperation(x);changed++;
