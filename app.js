@@ -33,6 +33,49 @@
   let ledgerColumnsHidden=false;
   try{ledgerColumnsHidden=localStorage.getItem(ledgerVisibilityKey)==="1";}catch{}
   let ops=[],selected=null,filter="all",directionFilter="all",fileLabel="",saveTimer=0,selectedMonth="",periodFrom="",periodTo="";
+  // Conservative historical suggestions: only exact counterparty and bank-side match.
+  document.addEventListener("click",event=>{
+    if(!event.target.closest("#stHistoryApply"))return;
+    const owner=String($("companyBinFull")?.textContent||"").replace(/\D/g,"");
+    if(!/^\d{12}$/.test(owner)||!ops.length){toast("Загрузите выписку с ИИН/БИН");return;}
+    if(statementCurrency()!=="KZT"){toast("Подбор пока доступен только для выписок KZT");return;}
+    const snapshot=ops;
+    const req=indexedDB.open("stoldom-accounting-history",1);
+    req.onupgradeneeded=()=>req.result.createObjectStore("companies",{keyPath:"bin"});
+    req.onerror=()=>toast("История 1С недоступна");
+    req.onsuccess=()=>{
+      const db=req.result,q=db.transaction("companies").objectStore("companies").get(owner);
+      q.onerror=()=>{db.close();toast("Не удалось прочитать историю");};
+      q.onsuccess=()=>{
+        db.close();
+        if(snapshot!==ops||owner!==String($("companyBinFull")?.textContent||"").replace(/\D/g,""))return;
+        const d=q.result?.data;if(!d){toast("Сначала загрузите выгрузку 1С");return;}
+        const ids=new Map(),rules=new Map();
+        for(const c of d.counterparties||[]){const b=String(c.bin||"");if(!/^\d{12}$/.test(b))continue;if(!ids.has(c.id))ids.set(c.id,b);}
+        for(const p of d.postings||[]){
+          const dt=String(p.debit||""),kt=String(p.credit||"");
+          if(p.active!==true||!/^\d{4}$/.test(dt)||!/^\d{4}$/.test(kt)||((dt==="1030")===(kt==="1030")))continue;
+          const bs=new Set((p.counterparty_ids||[]).map(id=>ids.get(id)).filter(Boolean));if(bs.size!==1)continue;
+          const key=[...bs][0]+"|"+(dt==="1030"?"Входящее":"Исходящее");
+          if(!rules.has(key))rules.set(key,new Set());rules.get(key).add(dt+"|"+kt);
+        }
+        let changed=0,ambiguous=0;
+        for(const x of ops){
+          const missing=v=>!String(v||"").trim()||String(v).trim()==="Указать";
+          const md=missing(x.debit)&&x.debitSource!=="manual",mk=missing(x.credit)&&x.creditSource!=="manual";
+          if(!md&&!mk)continue;
+          const set=rules.get(String(x.bin||"").trim()+"|"+x.direction);
+          if(!set||set.size!==1){ambiguous++;continue;}
+          const [dt,kt]=[...set][0].split("|");
+          if((!md&&String(x.debit)!==dt)||(!mk&&String(x.credit)!==kt)){ambiguous++;continue;}
+          if(md){x.debit=dt;x.debitSource="history";x.debitReason="Предложение по истории 1С; проверить";}
+          if(mk){x.credit=kt;x.creditSource="history";x.creditReason="Предложение по истории 1С; проверить";}
+          x.status=C.validateOperation(x);changed++;
+        }
+        render();scheduleSave();toast("Предложено проводок: "+changed+". Без однозначного совпадения: "+ambiguous);
+      };
+    };
+  });
   function toast(message){
     $("toast").textContent=String(message);
     $("toast").style.display="block";
