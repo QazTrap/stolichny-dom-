@@ -125,9 +125,17 @@
       const api="https://stoldom-api-production.up.railway.app/api/admin";
       let lastRequest=0;
       async function ask(context,full=false){
-        const delay=3100-(Date.now()-lastRequest);if(delay>0)await new Promise(r=>setTimeout(r,delay));lastRequest=Date.now();
-        const r=await fetch(api+"/ai",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+token},body:JSON.stringify({prompt,context})});
-        const d=await r.json();if(!r.ok)throw Error(d.error||"Ошибка "+r.status);return full?d:d.answer;
+        for(let attempt=0;attempt<4;attempt++){
+          const delay=3300-(Date.now()-lastRequest);if(delay>0)await new Promise(r=>setTimeout(r,delay));lastRequest=Date.now();
+          const r=await fetch(api+"/ai",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+token},body:JSON.stringify({prompt,context})});
+          const d=await r.json();
+          if(r.status===429&&d.code==="STOLDOM_BUSY"&&attempt<3){
+            aiStatus.textContent="Сервер завершает предыдущий запрос. Повторяю пакет ("+(attempt+1)+"/3)…";
+            await new Promise(resolve=>setTimeout(resolve,Math.max(4000,Math.min(12000,(Number(d.retryAfter)||4)*1000))*(attempt+1)));
+            continue;
+          }
+          if(!r.ok)throw Error("HTTP "+r.status+": "+(d.error||"Ошибка запроса"));return full?d:d.answer;
+        }
       }
       try{
         if(!posting){
