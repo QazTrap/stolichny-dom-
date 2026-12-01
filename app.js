@@ -100,7 +100,7 @@
     const badge=document.querySelector(".ai-sidebar-head span");if(badge)badge.textContent="AI";
     aiStatus.style.whiteSpace="pre-wrap";aiStatus.style.overflowWrap="anywhere";
     aiRun.addEventListener("click",async()=>{
-      const token=sessionStorage.getItem("stoldomAdminSession");
+      let token="";try{token=localStorage.getItem("stoldomAdminSession")||sessionStorage.getItem("stoldomAdminSession")||"";}catch{try{token=sessionStorage.getItem("stoldomAdminSession")||"";}catch{}}
       aiStatus.hidden=false;
       if(!token){aiStatus.textContent="Сначала войдите в личный кабинет.";return;}
       const prompt=aiPrompt.value.trim();if(!prompt)return;
