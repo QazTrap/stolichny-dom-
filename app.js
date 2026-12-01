@@ -203,7 +203,7 @@
         if(legal)aiAppendLegalSources(legal);
         if(window.StoldomExchange&&confirm("Скачать единый JSON всех "+snapshot.length+" операций для проверки в 1С? Документы предназначены для создания без проведения.")){
           const auth=await fetch(api+"/session",{headers:{Authorization:"Bearer "+token}});if(!auth.ok)throw Error("Сессия истекла. Войдите повторно.");
-          const data=window.StoldomExchange.create(snapshot,company,{filename:fileLabel,reviewNotes,operationType:x=>C.suggestDocumentOperation(x.article,x.docType)});
+          const data=window.StoldomExchange.create(snapshot,company,{filename:fileLabel,reviewNotes,operationType:x=>C.suggestDocumentOperation(x.article,x.docType,x)});
           const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:"application/json;charset=utf-8"}));const a=document.createElement("a");a.href=url;a.download="STOLDOM_1C_AI_"+new Date().toISOString().slice(0,10)+".json";document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
         }
       }catch(e){aiStatus.textContent="Ошибка: "+e.message;}finally{aiRun.disabled=false;}
@@ -1230,8 +1230,8 @@
     $("operationMeta").textContent=(x.date||"Дата не определена")+" · "+fmt(x.amount)+(x.docNumber?" · Документ "+x.docNumber:"");
     $("operationDirection").value=x.direction||"";
     $("docType").value=x.docType||"";
-    $("operationKindHint").textContent=C.suggestDocumentOperation(x.article,x.docType)
-      ? "Вид операции в 1С: "+C.suggestDocumentOperation(x.article,x.docType)+" (проверьте настройки своей базы)."
+    $("operationKindHint").textContent=C.suggestDocumentOperation(x.article,x.docType,x)
+      ? "Вид операции в 1С: "+C.suggestDocumentOperation(x.article,x.docType,x)+" (проверьте настройки своей базы)."
       : "Тип документа можно изменить вручную.";
     $("counterparty").value=x.name;
     $("purpose").value=x.purpose;
@@ -1590,7 +1590,7 @@
     try{
       try{await verifyExportAccess(exportAccessKey);}catch(e){exportAccessKey="";throw e;}
       if(!window.StoldomExchange)throw Error("Модуль JSON не загружен. Обновите страницу.");
-      const data=window.StoldomExchange.create(selectedRows,company,{filename:fileLabel,reviewNotes,operationType:x=>C.suggestDocumentOperation(x.article,x.docType)});
+      const data=window.StoldomExchange.create(selectedRows,company,{filename:fileLabel,reviewNotes,operationType:x=>C.suggestDocumentOperation(x.article,x.docType,x)});
       const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:"application/json;charset=utf-8"}));
       const a=document.createElement("a");a.href=url;a.download="STOLDOM_1C_"+(marked?"selected_":directionFilter==="Входящее"?"incoming_":directionFilter==="Исходящее"?"outgoing_":"")+new Date().toISOString().slice(0,10)+".json";
       document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
@@ -1609,7 +1609,7 @@
     }
     if(!window.XLSX){toast("Не удалось загрузить библиотеку Excel");return;}
     const headers=["№","Дата","Направление","Контрагент","БИН/ИИН","Назначение платежа","Комментарий банка","Сумма, "+(statementCurrency()==="KZT"?"₸":statementCurrency()),"Статья ДДС","Основание подбора ДДС","КНП","Документ 1С","Вид операции в 1С (предложение)","Дебет","Кредит","Номер документа","Статус","Что проверить","Лист источника"];
-    const rows=ops.map((x,i)=>[i+1,x.date,x.direction,safeText(x.name),safeText(x.bin),safeText(x.purpose),safeText(x.comment),Number(x.amount),safeText(x.article),safeText(x.articleReason),safeText(x.knp),x.docType,safeText(C.suggestDocumentOperation(x.article,x.docType)),x.debit,x.credit,safeText(x.docNumber),
+    const rows=ops.map((x,i)=>[i+1,x.date,x.direction,safeText(x.name),safeText(x.bin),safeText(x.purpose),safeText(x.comment),Number(x.amount),safeText(x.article),safeText(x.articleReason),safeText(x.knp),x.docType,safeText(C.suggestDocumentOperation(x.article,x.docType,x)),x.debit,x.credit,safeText(x.docNumber),
       x.status==="ready"?"Реквизиты заполнены":"Требует заполнения",safeText(reviewNotes(x).join("; ")||"Сверить с 1С"),safeText(x.sourceSheet)]);
     const workbook=XLSX.utils.book_new();
     function sheet(name,data,widths){
