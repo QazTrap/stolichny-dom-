@@ -710,33 +710,7 @@ function renderLibrary(){
 $("refSearch").addEventListener("input",()=>{$("refReader").hidden=true;current=null;renderLibrary();});
 $("refBack").onclick=()=>{folder=null;$("refReader").hidden=true;current=null;renderLibrary();};
 async function load(){const id=++seq;$("refStatus").textContent="Проверяем версии…";try{const response=await fetch("/cheat-library.json",{cache:"no-store"});if(!response.ok)throw Error();const next=await response.json();if(id!==seq)return;if(!Array.isArray(next.docs))throw Error();library=next;current=null;folder=null;$("refReader").hidden=true;renderLibrary();$("refStatus").textContent="Версия "+library.version+" · "+library.date;}catch{$("refStatus").textContent="Не удалось проверить обновление. Повторите попытку.";}}
-function html(){return "<!doctype html><html lang='ru'><meta charset='utf-8'><title>STOLDOM</title><body style='font:16px Arial,sans-serif;padding:24px;color:#24354a'>"+build(current).outerHTML+"
-<style id="stoldom-action-button-polish">
-/* Keep availability semantics intact; use the same light surface for actions. */
-.bottomactions{align-items:center;gap:8px}
-.bottomactions .btn:disabled,
-.bottomactions .btn.in-development:disabled{
-  opacity:1!important;
-  color:#294b73!important;
-  -webkit-text-fill-color:#294b73;
-  background:linear-gradient(155deg,#fff,#f7faff)!important;
-  border:1px solid #cbdbee!important;
-  box-shadow:inset 0 1px 1px #fff,0 2px 5px #335e8c0b;
-  cursor:not-allowed;
-  filter:none;
-}
-.bottomactions .in-development .feature-label{color:#294b73}
-.bottomactions .feature-status{color:#56779c;font-size:10px;font-weight:500;gap:3px}
-.bottomactions .feature-status .ui-icon{width:12px;height:12px}
-.bottomactions .btn:disabled .ui-icon{color:#527eac}
-.stoldom-ai-panel .ai-compose-tools button{color:#3970a7;opacity:1}
-.stoldom-ai-panel .ai-compose-tools button:disabled{color:#6083a9;opacity:1;cursor:not-allowed}
-.stoldom-ai-panel .ai-compose-tools #stoldomAiRun:not(:disabled){color:#2469b0;cursor:pointer}
-.stoldom-ai-panel .ai-compose-tools #stoldomAiRun:not(:disabled):hover{color:#124f94}
-.stoldom-ai-panel .ai-compose-tools button:focus-visible{outline:2px solid #3478d4;outline-offset:2px;border-radius:7px}
-@media(max-width:720px){.bottomactions{align-items:stretch}.bottomactions .btn.in-development{justify-content:center;gap:6px}}
-</style>
-</body></html>";}
+function html(){return "<!doctype html><html lang='ru'><meta charset='utf-8'><title>STOLDOM</title><body style='font:16px Arial,sans-serif;padding:24px;color:#24354a'>"+build(current).outerHTML+"</body></html>";}
 $("cheatOpen").addEventListener("click",()=>{if(!library)load();});$("refRefresh").onclick=load;$("refClose").onclick=()=>{$("refReader").hidden=true;current=null;};
 $("refDownload").onclick=()=>{if(!current)return;const u=URL.createObjectURL(new Blob([html()],{type:"text/html;charset=utf-8"}));const a=node("a");a.href=u;a.download=current.title+".html";document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000);};
 $("refExcel").onclick=()=>{if(!current)return;if(!window.XLSX){$("refStatus").textContent="Excel-модуль недоступен.";return;}const wb=XLSX.utils.book_new();const ws=XLSX.utils.aoa_to_sheet([["STOLDOM.SITE",current.title],["Версия",library.version],["Дата",library.date],["Примечание",current.note],[],current.columns,...current.rows,[],...current.sources]);XLSX.utils.book_append_sheet(wb,ws,"Справочник");XLSX.writeFile(wb,current.title+".xlsx");};
@@ -877,4 +851,29 @@ aside .stoldom-support-text a:hover,aside .stoldom-support-text a:focus-visible{
 <script>(()=>{const $=id=>document.getElementById(id);let rows=[],raw=null,owner='';const dialog=$('stJournalDialog');function render(){const t=$('stJournalTable');t.replaceChildren();const q=$('stJournalSearch').value.toLowerCase();const filtered=rows.slice(1).filter(r=>r.some(v=>String(v??'').toLowerCase().includes(q)));for(const [i,r] of [rows[0]||[],...filtered.slice(0,500)].entries()){const tr=document.createElement('tr');for(const v of r){const c=document.createElement(i?'td':'th');c.textContent=String(v??'');c.style.cssText='padding:6px;border-bottom:1px solid #dce3ed;text-align:left';tr.append(c)}t.append(tr)}$('stJournalCount').textContent='Показано '+Math.min(500,filtered.length)+' из '+filtered.length+' строк';}
 $('stJournalOpen').onclick=()=>{rows=[];raw=null;owner=$('companyBinFull').textContent.replace(/\D/g,'');$('stJournalInfo').textContent='Откройте журнал Excel или просмотрите сохранённую историю текущего предприятия.';render();dialog.showModal();const req=indexedDB.open('stoldom-accounting-history',1);req.onsuccess=()=>{const db=req.result;if(!db.objectStoreNames.contains('companies')){db.close();return}const q=db.transaction('companies').objectStore('companies').get(owner);q.onsuccess=()=>{db.close();if(!dialog.open||raw||!q.result)return;const d=q.result.data;rows=[['Дата','Документ','Дт','Кт','Сумма','Содержание','Субконто Дт','Субконто Кт'],...d.postings.map(p=>[p.date,p.document,p.debit,p.credit,p.amount,p.description,(p.debit_subconto||[]).map(x=>x.name).join('; '),(p.credit_subconto||[]).map(x=>x.name).join('; ')])];$('stJournalInfo').textContent=d.organization.name+' · '+d.postings.length+' проводок из сохранённой истории';render()};};};
 $('stJournalClose').onclick=()=>dialog.close();$('stJournalSearch').oninput=render;$('stJournalUpload').onclick=()=>$('stJournalFile').click();$('stJournalFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{if(f.size>20*1024*1024)throw Error('Файл больше 20 МБ');const w=XLSX.read(await f.arrayBuffer(),{type:'array'});const name=w.SheetNames[0];raw=w;rows=XLSX.utils.sheet_to_json(w.Sheets[name],{header:1,defval:'',raw:false,blankrows:false});$('stJournalInfo').textContent=f.name+' · лист '+name+' · просмотр, без автоматической разноски';render()}catch(err){$('stJournalInfo').textContent=err.message}};$('stJournalDownload').onclick=()=>{if(!rows.length)return;const w=raw||XLSX.utils.book_new();if(!raw)XLSX.utils.book_append_sheet(w,XLSX.utils.aoa_to_sheet(rows),'Проводки');XLSX.writeFile(w,'STOLDOM-журнал-проводок.xlsx')};})();</script>
+<style id="stoldom-action-button-polish">
+/* Keep availability semantics intact; use the same light surface for actions. */
+.bottomactions{align-items:center;gap:8px}
+.bottomactions .btn:disabled,
+.bottomactions .btn.in-development:disabled{
+  opacity:1!important;
+  color:#294b73!important;
+  -webkit-text-fill-color:#294b73;
+  background:linear-gradient(155deg,#fff,#f7faff)!important;
+  border:1px solid #cbdbee!important;
+  box-shadow:inset 0 1px 1px #fff,0 2px 5px #335e8c0b;
+  cursor:not-allowed;
+  filter:none;
+}
+.bottomactions .in-development .feature-label{color:#294b73}
+.bottomactions .feature-status{color:#56779c;font-size:10px;font-weight:500;gap:3px}
+.bottomactions .feature-status .ui-icon{width:12px;height:12px}
+.bottomactions .btn:disabled .ui-icon{color:#527eac}
+.stoldom-ai-panel .ai-compose-tools button{color:#3970a7;opacity:1}
+.stoldom-ai-panel .ai-compose-tools button:disabled{color:#6083a9;opacity:1;cursor:not-allowed}
+.stoldom-ai-panel .ai-compose-tools #stoldomAiRun:not(:disabled){color:#2469b0;cursor:pointer}
+.stoldom-ai-panel .ai-compose-tools #stoldomAiRun:not(:disabled):hover{color:#124f94}
+.stoldom-ai-panel .ai-compose-tools button:focus-visible{outline:2px solid #3478d4;outline-offset:2px;border-radius:7px}
+@media(max-width:720px){.bottomactions{align-items:stretch}.bottomactions .btn.in-development{justify-content:center;gap:6px}}
+</style>
 </body></html>
