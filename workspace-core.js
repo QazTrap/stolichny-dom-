@@ -273,6 +273,8 @@
   function suggestDocumentOperation(article,docType,operation={}) {
     if(article==="Банковские комиссии" && docType===BANK_FEE_DOCUMENT)
       return "Прочее списание безналичных денежных средств";
+    if(docType===BANK_FEE_DOCUMENT&&norm(article)==="прочие переводы"&&ownCardTransferKey(operation)&&String(operation.debit)==="7210"&&String(operation.credit)==="1030")
+      return "Прочее списание безналичных денежных средств";
     // Only emit the two payment kinds explicitly supported by the existing EPF.
     const dt=String(operation.debit||""),kt=String(operation.credit||"");
     if(operation.direction==="Входящее"&&docType==="Платёжное поручение входящее"&&dt==="1030"&&kt==="1210"&&norm(article)==="оплата от покупателя")
@@ -613,7 +615,18 @@
   // Apply a reviewed posting to repeated transactions within the loaded
   // statement. Match on direction, counterparty, KNP and payment purpose,
   // ignoring only the calendar date in the purpose, never amount or card ID.
+  // A missing recipient tax ID must not merge different card accounts.
+  // An exact purpose, payment code and full IBAN identify a locally confirmed group.
+  function ownCardTransferKey(x){
+    if(!x||x.direction!=="Исходящее"||String(x.knp||"").trim()!=="342"||String(x.bin||"").trim())return "";
+    const account=String(x.counterpartyAccount||"").replace(/\s/g,"").toUpperCase();
+    const purpose=norm(x.purpose);
+    if(!/^KZ[A-Z0-9]{18}$/.test(account)||!/^перевод собственных средств на карту (kaspi|каспи) gold\s*\*\d{4}$/.test(purpose))return "";
+    return JSON.stringify(["own-card-transfer",account,"342",purpose]);
+  }
   function operationRuleKey(x){
+    const transfer=ownCardTransferKey(x);
+    if(transfer)return transfer;
     if(!x||!x.direction)return "";
     const counterparty=norm(x.originalName||x.name);
     const rawPurpose=norm(x.purpose);
