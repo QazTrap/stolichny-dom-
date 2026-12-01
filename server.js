@@ -142,7 +142,7 @@ app.post("/api/admin/login",express.json({limit:"4kb"}),(req,res)=>{
  if(adminFailures>=8)return res.status(429).json({error:"Повторите через минуту"});
  const eq=(a,b)=>timingSafeEqual(createHash("sha256").update(a).digest(),createHash("sha256").update(b).digest());
  if(typeof req.body?.login!=="string"||typeof req.body?.password!=="string"||!eq(req.body.login,login)||!eq(req.body.password,password)){adminFailures++;return res.status(401).json({error:"Неверный логин или пароль"});}
- const token=randomBytes(32).toString("hex");adminSessions.set(token,now+8*3600000);res.json({ok:true,token});
+ const token=randomBytes(32).toString("hex");adminSessions.set(token,now+7*24*3600000);res.json({ok:true,token});
 });
 function adminAuth(req,res,next){const token=(req.get("Authorization")||"").replace(/^Bearer /,"");if(!(adminSessions.get(token)>Date.now()))return res.sendStatus(401);req.adminToken=token;next();}
 app.get("/api/admin/session",adminAuth,(_req,res)=>res.json({ok:true}));
