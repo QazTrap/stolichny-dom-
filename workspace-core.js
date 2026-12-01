@@ -278,7 +278,7 @@
   // Respect explicitly saved 1C document choices when DDS rules are updated.
   // Legacy drafts lack docTypeSource; only migrate the original default documents.
   function refreshSuggestedDocument(x) {
-    if(x.docTypeSource==="manual")return false;
+    if(["manual","ai"].includes(x.docTypeSource))return false;
     const ordinary=suggestDocumentType(x.direction,"");
     if(!x.docTypeSource && x.docType && x.docType!==ordinary)return false;
     const proposal=suggestDocumentType(x.direction,x.article);
