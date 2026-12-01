@@ -103,6 +103,11 @@
     return {debit,credit,article,docType,reason:"История 1С: "+records.length+" аналогичных проводок по смыслу и аналитике Kaspi; проверить первичные документы."};
   }
 
+  function aiAppendLegalSources(result){
+    if(!Array.isArray(result?.sources)||!result.sources.length)return;
+    const title=document.createElement("div");title.textContent="Официальные источники • "+String(result.checkedAt||"").slice(0,10);title.style.cssText="font-weight:600;margin-top:8px";aiStatus.append(title);
+    for(const source of result.sources){try{const u=new URL(source.url);if(u.protocol!=="https:"||!["adilet.zan.kz","kgd.gov.kz","gov.kz","nationalbank.kz","zan.gov.kz"].some(d=>u.hostname===d||u.hostname.endsWith("."+d)))continue;const a=document.createElement("a");a.href=u.href;a.target="_blank";a.rel="noopener noreferrer";a.textContent=source.title||u.hostname;a.style.cssText="display:block;color:#245d9c;text-decoration:underline;overflow-wrap:anywhere;margin:4px 0";aiStatus.append(a);}catch{}}
+  }
   if(aiRun&&aiPrompt&&aiStatus){
     aiPrompt.disabled=false;aiRun.disabled=false;
     const badge=document.querySelector(".ai-sidebar-head span");if(badge)badge.textContent="AI";
@@ -113,19 +118,25 @@
       if(!token){aiStatus.textContent="Сначала войдите в личный кабинет.";return;}
       const prompt=aiPrompt.value.trim();if(!prompt)return;
       const posting=ops.length>0&&/разнес|разнос|раскид|распредел|проводк|выписк|дт.?кт|json|посади|заполни/i.test(prompt);
-      if(posting&&!confirm("Проанализировать все "+ops.length+" операций? OpenAI получит суммы, назначения и выбранные сведения истории 1С. Назначения могут содержать конфиденциальные данные. Исходные даты и суммы не изменятся."))return;
+      if(posting&&!confirm("Проанализировать все "+ops.length+" операций? OpenAI получит суммы, назначения и выбранные сведения истории 1С. Назначения могут содержать конфиденциальные данные. Для периода выписки также выполняется отдельный поиск общих норм без данных предприятия (с расходом API). Исходные даты и суммы не изменятся."))return;
       aiRun.disabled=true;aiStatus.textContent="Анализирую…";
       const snapshot=ops,owner=aiOwner(),original=ops.map(x=>JSON.stringify(x)),patches=new Map(),errors=[],diagnostics=new Map();let localCount=0,apiCount=0,partialCount=0,historyMatched=0,restoredBankSide=0;
       const reject=(i,reason)=>{errors.push(i+1);diagnostics.set(i,reason);};
       const api="https://stoldom-api-production.up.railway.app/api/admin";
       let lastRequest=0;
-      async function ask(context){
+      async function ask(context,full=false){
         const delay=3100-(Date.now()-lastRequest);if(delay>0)await new Promise(r=>setTimeout(r,delay));lastRequest=Date.now();
         const r=await fetch(api+"/ai",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+token},body:JSON.stringify({prompt,context})});
-        const d=await r.json();if(!r.ok)throw Error(d.error||"Ошибка "+r.status);return d.answer;
+        const d=await r.json();if(!r.ok)throw Error(d.error||"Ошибка "+r.status);return full?d:d.answer;
       }
       try{
-        if(!posting){aiStatus.textContent=await ask(null);return;}
+        if(!posting){
+          if(/налог|закон|норматив|стать[яиюе]|кодекс|кгд|ндс|адилет|әділет|кнп|план счетов/i.test(prompt)){
+            if(!confirm("Найти официальные нормы Казахстана через поиск OpenAI? Не включайте персональные данные, ИИН, БИН и реквизиты предприятий. Поиск расходует баланс API.")){aiStatus.textContent="Поиск отменён.";return;}
+            aiStatus.textContent="Ищу официальные источники…";const result=await ask({mode:"legal"},true);aiStatus.textContent=result.answer;aiAppendLegalSources(result);return;
+          }
+          aiStatus.textContent=await ask(null);return;
+        }
         const auth=await fetch(api+"/session",{headers:{Authorization:"Bearer "+token}});if(!auth.ok)throw Error("Сессия истекла. Войдите повторно.");
         const hist=await aiHistory(owner),rules=aiReadRules(owner);
         const accounts=new Set((hist?.accounts||[]).map(a=>String(a.code||"").trim()).filter(a=>/^\d{4}$/.test(a)));
@@ -147,6 +158,10 @@
           const contracts=ids.flatMap(id=>contractsByCp.get(id)||[]).slice(0,8);
           pending.push({i,contracts,context:{row:i+1,date:x.date,amount:x.amount,direction:x.direction,knp:x.knp,purpose:aiClean(x.purpose),name:aiClean(x.name),debit:x.debit,credit:x.credit,article:x.article,docType:x.docType,history:[...pairs.values()].sort((a,b)=>b.count-a.count).slice(0,5),contracts:contracts.map((c,j)=>({ref:String(j+1),name:aiClean(c.name),type:aiClean(c.type),date:c.date}))}});
         }
+        let legal=null,legalError="";
+        if(pending.length){const years=[...new Set(snapshot.map(x=>String(x.date||"").match(/\b(?:19|20)\d{2}\b/)?.[0]).filter(Boolean).map(Number))];
+          if(years.length&&years.length<=5){aiStatus.textContent="Получаю нормативную справку по периоду выписки…";try{legal=await ask({mode:"legal-reference",years},true);}catch(e){legalError=e.message;}}else legalError="Не определён период для нормативной проверки";
+        }
         let done=snapshot.length-pending.length;
         for(let i=0;i<pending.length;i+=15){
           if(snapshot!==ops||owner!==aiOwner())throw Error("Выписка изменилась; обработка остановлена");
@@ -154,7 +169,7 @@
           aiStatus.textContent="Обработано "+done+" из "+snapshot.length+" ("+Math.floor(done/snapshot.length*100)+"%).";
           try{
             const articles=[...new Set([...dds.values(),...batch.map(b=>b.context.article)].filter(Boolean))].slice(0,200);
-            const answer=JSON.parse(await ask({mode:"posting",currency:statementCurrency(),accounts:[...accounts].slice(0,500),articles,documentTypes:["Платёжное поручение входящее","Платёжное поручение исходящее","Поступление на расчётный счёт","Списание с расчётного счёта",C.BANK_FEE_DOCUMENT],operations:batch.map(b=>b.context)}));
+            const answer=JSON.parse(await ask({mode:"posting",legalReference:legal?{summary:legal.answer,sources:legal.sources,checkedAt:legal.checkedAt}:null,currency:statementCurrency(),accounts:[...accounts].slice(0,500),articles,documentTypes:["Платёжное поручение входящее","Платёжное поручение исходящее","Поступление на расчётный счёт","Списание с расчётного счёта",C.BANK_FEE_DOCUMENT],operations:batch.map(b=>b.context)}));
             const rows=Array.isArray(answer.rows)?answer.rows:[];
             for(const b of batch){
               const found=rows.filter(p=>Number(p?.row)===b.i+1);if(found.length!==1){reject(b.i,"Ответ ИИ не содержит единственной рекомендации для строки");continue;}
@@ -176,7 +191,8 @@
         if(!confirm("Анализ завершён. Предложений: "+patches.size+" из "+snapshot.length+". Без допустимого предложения: "+errors.length+". Заполнить таблицу? Все проводки требуют проверки бухгалтером.")){aiStatus.textContent="Анализ завершён, изменения отменены.";return;}
         snapshot.forEach((x,i)=>{const p=patches.get(i);x.aiReview=p?"ИИ: "+(p.reason||"Сверить проводку с 1С")+(p.contract?" · Предлагаемый договор: "+p.contract:""):"ИИ: "+(diagnostics.get(i)||"нет однозначного допустимого предложения");if(p){for(const k of aiFields){if(!["manual","statement"].includes(x[k+"Source"])){x[k]=p[k];x[k+"Source"]="ai";}}x.debitReason=x.creditReason=x.articleReason=x.aiReview;}x.status=C.validateOperation(x);});
         render();scheduleSave();
-        aiStatus.textContent="Обработано "+snapshot.length+" из "+snapshot.length+". Предложений: "+patches.size+". По истории и правилам: "+localCount+". Через ИИ: "+apiCount+" (ДДС сохранена: "+partialCount+"). Исторические примеры найдены для "+historyMatched+" запросов; восстановлена известная банковская сторона: "+restoredBankSide+". Без допустимого предложения: "+errors.length+". "+[...new Set(diagnostics.values())].slice(0,5).map(v=>v+" — "+[...diagnostics.values()].filter(w=>w===v).length).join("; ")+". Все требуют проверки. "+(hist?"История 1С использована.":"История 1С не найдена.")+" Договоры — только рекомендации. Законы и ИСНА пока не подключены.";
+        aiStatus.textContent="Обработано "+snapshot.length+" из "+snapshot.length+". Предложений: "+patches.size+". По истории и правилам: "+localCount+". Через ИИ: "+apiCount+" (ДДС сохранена: "+partialCount+"). Исторические примеры найдены для "+historyMatched+" запросов; восстановлена известная банковская сторона: "+restoredBankSide+". Без допустимого предложения: "+errors.length+". "+[...new Set(diagnostics.values())].slice(0,5).map(v=>v+" — "+[...diagnostics.values()].filter(w=>w===v).length).join("; ")+". Все требуют проверки. "+(hist?"История 1С использована.":"История 1С не найдена.")+" Договоры — только рекомендации. "+(legal?"Получена справка из официальных источников; применимость норм требует проверки.":legalError?"Нормативная справка недоступна: "+legalError+".":"Нормативный поиск не выполнялся.")+" ИСНА не подключена.";
+        if(legal)aiAppendLegalSources(legal);
         if(window.StoldomExchange&&confirm("Скачать единый JSON всех "+snapshot.length+" операций для проверки в 1С? Документы предназначены для создания без проведения.")){
           const auth=await fetch(api+"/session",{headers:{Authorization:"Bearer "+token}});if(!auth.ok)throw Error("Сессия истекла. Войдите повторно.");
           const data=window.StoldomExchange.create(snapshot,company,{filename:fileLabel,reviewNotes,operationType:x=>C.suggestDocumentOperation(x.article,x.docType)});
