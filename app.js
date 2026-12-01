@@ -76,11 +76,12 @@
       }
       try{
         if(!posting){aiStatus.textContent=await ask(null);return;}
+        const auth=await fetch(api+"/session",{headers:{Authorization:"Bearer "+token}});if(!auth.ok)throw Error("Сессия истекла. Войдите повторно.");
         const hist=await aiHistory(owner),rules=aiReadRules(owner);
         const accounts=new Set((hist?.accounts||[]).map(a=>String(a.code||"")));
         const cpIds=new Map(),byCp=new Map(),contractsByCp=new Map(),dds=new Map();
         for(const c of hist?.counterparties||[]){const bin=String(c.bin||"");if(/^\d{12}$/.test(bin)){if(!cpIds.has(bin))cpIds.set(bin,[]);cpIds.get(bin).push(c.id);}}
-        for(const a of hist?.cashflow_items||hist?.dds||[]){dds.set(a.id,a.name);}
+        for(const a of hist?.cashflow_items||hist?.cash_flow_items||hist?.dds_items||hist?.dds||hist?.articles||[]){dds.set(a.id,a.name);}
         for(const c of hist?.contracts||[]){if(!contractsByCp.has(c.counterparty_id))contractsByCp.set(c.counterparty_id,[]);contractsByCp.get(c.counterparty_id).push(c);}
         for(const p of hist?.postings||[]){if(p.active===false||!(p.debit==="1030"||p.credit==="1030"))continue;for(const id of p.counterparty_ids||[]){if(!byCp.has(id))byCp.set(id,[]);byCp.get(id).push(p);}}
         const pending=[];
@@ -99,9 +100,10 @@
           const batch=pending.slice(i,i+15);
           aiStatus.textContent="Обработано "+done+" из "+snapshot.length+" ("+Math.floor(done/snapshot.length*100)+"%).";
           try{
-            const answer=JSON.parse(await ask({mode:"posting",currency:statementCurrency(),accounts:[...accounts].slice(0,500),articles:[...new Set([...dds.values(),...batch.map(b=>b.context.article)].filter(Boolean))].slice(0,200),documentTypes:["Платёжное поручение входящее","Платёжное поручение исходящее","Поступление на расчётный счёт","Списание с расчётного счёта",C.BANK_FEE_DOCUMENT],operations:batch.map(b=>b.context)}));
+            const articles=[...new Set([...dds.values(),...batch.map(b=>b.context.article)].filter(Boolean))].slice(0,200);
+            const answer=JSON.parse(await ask({mode:"posting",currency:statementCurrency(),accounts:[...accounts].slice(0,500),articles,documentTypes:["Платёжное поручение входящее","Платёжное поручение исходящее","Поступление на расчётный счёт","Списание с расчётного счёта",C.BANK_FEE_DOCUMENT],operations:batch.map(b=>b.context)}));
             const rows=Array.isArray(answer.rows)?answer.rows:[];
-            for(const b of batch){const found=rows.filter(p=>p.row===b.i+1);if(found.length!==1){errors.push(b.i+1);continue;}const p=found[0],contract=b.contracts[Number(p.contractRef)-1];if(aiValid(snapshot[b.i],p,accounts)){patches.set(b.i,{...Object.fromEntries(aiFields.map(k=>[k,p[k]])),reason:aiClean(p.reason),review:true,contract:contract?String(contract.name||""):null});}else errors.push(b.i+1);}
+            for(const b of batch){const found=rows.filter(p=>p.row===b.i+1);if(found.length!==1){errors.push(b.i+1);continue;}const p=found[0],contract=b.contracts[Number(p.contractRef)-1];if(aiValid(snapshot[b.i],p,accounts)&&(!articles.length||articles.includes(p.article))){patches.set(b.i,{...Object.fromEntries(aiFields.map(k=>[k,p[k]])),reason:aiClean(p.reason),review:true,contract:contract?String(contract.name||""):null});}else errors.push(b.i+1);}
           }catch(e){errors.push(...batch.map(b=>b.i+1));if(/401|403|429|503/.test(e.message))throw e;}
           done+=batch.length;
         }
@@ -111,6 +113,7 @@
         render();scheduleSave();
         aiStatus.textContent="Обработано "+snapshot.length+" из "+snapshot.length+". Предложений: "+patches.size+". Без допустимого предложения: "+errors.length+". Все требуют проверки. "+(hist?"История 1С использована.":"История 1С не найдена.")+" Договоры — только рекомендации. Законы и ИСНА пока не подключены.";
         if(window.StoldomExchange&&confirm("Скачать единый JSON всех "+snapshot.length+" операций для проверки в 1С? Документы предназначены для создания без проведения.")){
+          const auth=await fetch(api+"/session",{headers:{Authorization:"Bearer "+token}});if(!auth.ok)throw Error("Сессия истекла. Войдите повторно.");
           const data=window.StoldomExchange.create(snapshot,company,{filename:fileLabel,reviewNotes,operationType:x=>C.suggestDocumentOperation(x.article,x.docType)});
           const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:"application/json;charset=utf-8"}));const a=document.createElement("a");a.href=url;a.download="STOLDOM_1C_AI_"+new Date().toISOString().slice(0,10)+".json";document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
         }
