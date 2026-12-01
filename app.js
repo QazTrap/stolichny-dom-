@@ -55,6 +55,14 @@
     return p&&["Входящее","Исходящее"].includes(x.direction)&&/^\d{4}$/.test(p.debit||"")&&/^\d{4}$/.test(p.credit||"")&&(!accounts.size||accounts.has(p.debit)&&accounts.has(p.credit))&&(x.direction==="Входящее"?p.debit==="1030":p.credit==="1030")&&typeof p.article==="string"&&p.article.trim()&&p.article.length<=250&&["Платёжное поручение входящее","Поступление на расчётный счёт","Платёжное поручение исходящее","Списание с расчётного счёта",C.BANK_FEE_DOCUMENT].includes(p.docType)&&C.validateOperation({...x,...Object.fromEntries(aiFields.map(k=>[k,p[k]])),possibleDuplicate:false})==="ready"&&aiFields.every(k=>!["manual","statement"].includes(x[k+"Source"])||x[k]===p[k]);
   }
 
+  // The source statement can supply the bank side even when the model omits it.
+  function aiNormalizePosting(x,raw){
+    const p={...raw,debit:String(raw.debit??"").trim(),credit:String(raw.credit??"").trim(),article:String(raw.article??"").trim(),docType:String(raw.docType??"").trim()};
+    const side=x.direction==="Входящее"?"debit":x.direction==="Исходящее"?"credit":"";
+    if(side&&String(x[side])==="1030"&&(!p[side]||p[side]==="Указать"))p[side]="1030";
+    for(const k of ["debit","credit"])if(!p[k]&&["manual","statement"].includes(x[k+"Source"])&&/^\d{4}$/.test(String(x[k])))p[k]=String(x[k]);
+    return p;
+  }
   // Match the economic meaning of a bank operation to the non-bank analytics of actual 1C entries.
   function aiHistoryKind(direction,purpose,name){
     const t=C.norm(purpose),n=C.norm(name);
@@ -107,7 +115,7 @@
       const posting=ops.length>0&&/разнес|разнос|раскид|распредел|проводк|выписк|дт.?кт|json|посади|заполни/i.test(prompt);
       if(posting&&!confirm("Проанализировать все "+ops.length+" операций? OpenAI получит суммы, назначения и выбранные сведения истории 1С. Назначения могут содержать конфиденциальные данные. Исходные даты и суммы не изменятся."))return;
       aiRun.disabled=true;aiStatus.textContent="Анализирую…";
-      const snapshot=ops,owner=aiOwner(),original=ops.map(x=>JSON.stringify(x)),patches=new Map(),errors=[],diagnostics=new Map();let localCount=0,apiCount=0,partialCount=0;
+      const snapshot=ops,owner=aiOwner(),original=ops.map(x=>JSON.stringify(x)),patches=new Map(),errors=[],diagnostics=new Map();let localCount=0,apiCount=0,partialCount=0,historyMatched=0,restoredBankSide=0;
       const reject=(i,reason)=>{errors.push(i+1);diagnostics.set(i,reason);};
       const api="https://stoldom-api-production.up.railway.app/api/admin";
       let lastRequest=0;
@@ -121,18 +129,19 @@
         const auth=await fetch(api+"/session",{headers:{Authorization:"Bearer "+token}});if(!auth.ok)throw Error("Сессия истекла. Войдите повторно.");
         const hist=await aiHistory(owner),rules=aiReadRules(owner);
         const accounts=new Set((hist?.accounts||[]).map(a=>String(a.code||"").trim()).filter(a=>/^\d{4}$/.test(a)));
-        const cpIds=new Map(),byCp=new Map(),contractsByCp=new Map(),dds=new Map();
-        for(const c of hist?.counterparties||[]){const bin=String(c.bin||"");if(/^\d{12}$/.test(bin)){if(!cpIds.has(bin))cpIds.set(bin,[]);cpIds.get(bin).push(c.id);}}
+        const cpIds=new Map(),cpNames=new Map(),byCp=new Map(),contractsByCp=new Map(),dds=new Map();
+        for(const c of hist?.counterparties||[]){const bin=String(c.bin||"").trim(),name=C.norm(c.name||"");if(/^\d{12}$/.test(bin)){if(!cpIds.has(bin))cpIds.set(bin,[]);cpIds.get(bin).push(c.id);}if(name){if(!cpNames.has(name))cpNames.set(name,[]);cpNames.get(name).push(c.id);}}
         for(const a of hist?.cashflow_items||hist?.cash_flow_items||hist?.dds_items||hist?.dds||hist?.articles||[]){dds.set(a.id,a.name);}
         for(const c of hist?.contracts||[]){if(!contractsByCp.has(c.counterparty_id))contractsByCp.set(c.counterparty_id,[]);contractsByCp.get(c.counterparty_id).push(c);}
-        for(const p of hist?.postings||[]){if(p.active===false||!(p.debit==="1030"||p.credit==="1030"))continue;for(const id of p.counterparty_ids||[]){if(!byCp.has(id))byCp.set(id,[]);byCp.get(id).push(p);}}
+        for(const p of hist?.postings||[]){if(p.active===false||!(String(p.debit)==="1030"||String(p.credit)==="1030"))continue;const other=String(p.debit)==="1030"?p.credit_subconto:p.debit_subconto;for(const id of new Set([...(p.counterparty_ids||[]),...(other||[]).map(a=>a.id).filter(Boolean)])){if(!byCp.has(id))byCp.set(id,[]);byCp.get(id).push(p);}}
         const historyIndex=aiHistoryIndex(hist,company.bank||"");
         const pending=[];
         for(let i=0;i<snapshot.length;i++){
           const x=snapshot[i],rule=rules[aiRuleKey(x)];
           if(aiValid(x,rule,accounts)){patches.set(i,{...rule,review:true,reason:"Ранее сохранённое ручное правило предприятия; сверить документы."});localCount++;continue;}
           const local=aiHistoryProposal(x,historyIndex,dds);if(aiValid(x,local,accounts)){patches.set(i,local);localCount++;continue;}
-          const ids=cpIds.get(String(x.bin||""))||[],historical=[...new Set([...ids.flatMap(id=>byCp.get(id)||[]),...(historyIndex.get(aiHistoryKind(x.direction,x.purpose,x.name))||[])])].filter(p=>x.direction==="Входящее"?String(p.debit)==="1030":String(p.credit)==="1030");
+          const bin=String(x.bin||"").trim(),nameIds=cpNames.get(C.norm(x.originalName||x.name||""))||[];const ids=/^\d{12}$/.test(bin)?(cpIds.get(bin)||[]):nameIds.length===1?nameIds:[],historical=[...new Set([...ids.flatMap(id=>byCp.get(id)||[]),...(historyIndex.get(aiHistoryKind(x.direction,x.purpose,x.name))||[])])].filter(p=>x.direction==="Входящее"?String(p.debit)==="1030":String(p.credit)==="1030");
+          if(historical.length)historyMatched++;
           const pairs=new Map();
           for(const p of historical){const sub=[...(p.debit_subconto||[]),...(p.credit_subconto||[])].map(a=>aiClean(a.name)).filter(Boolean).slice(0,6);const key=JSON.stringify([p.debit,p.credit,aiClean(p.description),sub]);if(!pairs.has(key))pairs.set(key,{debit:p.debit,credit:p.credit,description:aiClean(p.description),subconto:sub,count:0});pairs.get(key).count++;}
           const contracts=ids.flatMap(id=>contractsByCp.get(id)||[]).slice(0,8);
@@ -149,15 +158,16 @@
             const rows=Array.isArray(answer.rows)?answer.rows:[];
             for(const b of batch){
               const found=rows.filter(p=>Number(p?.row)===b.i+1);if(found.length!==1){reject(b.i,"Ответ ИИ не содержит единственной рекомендации для строки");continue;}
-              const raw=found[0],x=snapshot[b.i],p={...raw,debit:String(raw.debit??"").trim(),credit:String(raw.credit??"").trim(),article:String(raw.article??"").trim(),docType:String(raw.docType??"").trim()};
+              const raw=found[0],x=snapshot[b.i],p=aiNormalizePosting(x,raw);
               const contract=/^[1-8]$/.test(String(p.contractRef))?b.contracts[Number(p.contractRef)-1]:null;
               const articleAccepted=p.article&&(!articles.length||articles.includes(p.article));
               if(!articleAccepted)p.article=x.article;
               if(!p.docType||!["Платёжное поручение входящее","Платёжное поручение исходящее","Поступление на расчётный счёт","Списание с расчётного счёта",C.BANK_FEE_DOCUMENT].includes(p.docType))p.docType=x.docType||C.suggestDocumentType(x.direction,p.article);
               if(aiValid(x,p,accounts)){
                 if(!articleAccepted)partialCount++;
+                if((!String(raw.debit??"").trim()&&p.debit==="1030")||(!String(raw.credit??"").trim()&&p.credit==="1030"))restoredBankSide++;
                 patches.set(b.i,{...Object.fromEntries(aiFields.map(k=>[k,p[k]])),reason:aiClean(p.reason)+(!articleAccepted?" · ДДС оставлена из выписки; проверить.":""),review:true,contract:contract?String(contract.name||""):null});apiCount++;
-              }else reject(b.i,!/^\d{4}$/.test(p.debit)||!/^\d{4}$/.test(p.credit)?"ИИ не указал оба счета":accounts.size&&(!accounts.has(p.debit)||!accounts.has(p.credit))?"Счёт отсутствует в плане счетов 1С":(x.direction==="Входящее"?p.debit!=="1030":p.credit!=="1030")?"Не совпадает банковская сторона проводки":"Несовместимые реквизиты или ручное правило");
+              }else reject(b.i,!/^\d{4}$/.test(p.debit)||!/^\d{4}$/.test(p.credit)?(x.direction==="Входящее"&&!/^\d{4}$/.test(p.credit)?"Не определён кредит (корреспондирующий счёт)":x.direction==="Исходящее"&&!/^\d{4}$/.test(p.debit)?"Не определён дебет (корреспондирующий счёт)":"Не определена банковская сторона проводки"):accounts.size&&(!accounts.has(p.debit)||!accounts.has(p.credit))?"Счёт отсутствует в плане счетов 1С":(x.direction==="Входящее"?p.debit!=="1030":p.credit!=="1030")?"Не совпадает банковская сторона проводки":"Несовместимые реквизиты или ручное правило");
             }
           }catch(e){for(const b of batch)if(!patches.has(b.i)&&!diagnostics.has(b.i))reject(b.i,"Ошибка запроса или формата ответа: "+String(e.message).slice(0,140));if(/401|403|429|503/.test(e.message))throw e;}
           done+=batch.length;
@@ -166,7 +176,7 @@
         if(!confirm("Анализ завершён. Предложений: "+patches.size+" из "+snapshot.length+". Без допустимого предложения: "+errors.length+". Заполнить таблицу? Все проводки требуют проверки бухгалтером.")){aiStatus.textContent="Анализ завершён, изменения отменены.";return;}
         snapshot.forEach((x,i)=>{const p=patches.get(i);x.aiReview=p?"ИИ: "+(p.reason||"Сверить проводку с 1С")+(p.contract?" · Предлагаемый договор: "+p.contract:""):"ИИ: "+(diagnostics.get(i)||"нет однозначного допустимого предложения");if(p){for(const k of aiFields){if(!["manual","statement"].includes(x[k+"Source"])){x[k]=p[k];x[k+"Source"]="ai";}}x.debitReason=x.creditReason=x.articleReason=x.aiReview;}x.status=C.validateOperation(x);});
         render();scheduleSave();
-        aiStatus.textContent="Обработано "+snapshot.length+" из "+snapshot.length+". Предложений: "+patches.size+". По истории и правилам: "+localCount+". Через ИИ: "+apiCount+" (ДДС сохранена: "+partialCount+"). Без допустимого предложения: "+errors.length+". "+[...new Set(diagnostics.values())].slice(0,5).join("; ")+". Все требуют проверки. "+(hist?"История 1С использована.":"История 1С не найдена.")+" Договоры — только рекомендации. Законы и ИСНА пока не подключены.";
+        aiStatus.textContent="Обработано "+snapshot.length+" из "+snapshot.length+". Предложений: "+patches.size+". По истории и правилам: "+localCount+". Через ИИ: "+apiCount+" (ДДС сохранена: "+partialCount+"). Исторические примеры найдены для "+historyMatched+" запросов; восстановлена известная банковская сторона: "+restoredBankSide+". Без допустимого предложения: "+errors.length+". "+[...new Set(diagnostics.values())].slice(0,5).map(v=>v+" — "+[...diagnostics.values()].filter(w=>w===v).length).join("; ")+". Все требуют проверки. "+(hist?"История 1С использована.":"История 1С не найдена.")+" Договоры — только рекомендации. Законы и ИСНА пока не подключены.";
         if(window.StoldomExchange&&confirm("Скачать единый JSON всех "+snapshot.length+" операций для проверки в 1С? Документы предназначены для создания без проведения.")){
           const auth=await fetch(api+"/session",{headers:{Authorization:"Bearer "+token}});if(!auth.ok)throw Error("Сессия истекла. Войдите повторно.");
           const data=window.StoldomExchange.create(snapshot,company,{filename:fileLabel,reviewNotes,operationType:x=>C.suggestDocumentOperation(x.article,x.docType)});
