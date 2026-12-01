@@ -270,9 +270,15 @@
       ?BANK_FEE_DOCUMENT:"Платёжное поручение исходящее";
     return "";
   }
-  function suggestDocumentOperation(article,docType) {
+  function suggestDocumentOperation(article,docType,operation={}) {
     if(article==="Банковские комиссии" && docType===BANK_FEE_DOCUMENT)
       return "Прочее списание безналичных денежных средств";
+    // Only emit the two payment kinds explicitly supported by the existing EPF.
+    const dt=String(operation.debit||""),kt=String(operation.credit||"");
+    if(operation.direction==="Входящее"&&docType==="Платёжное поручение входящее"&&dt==="1030"&&kt==="1210"&&norm(article)==="оплата от покупателя")
+      return "Оплата покупателя";
+    if(operation.direction==="Исходящее"&&docType==="Платёжное поручение исходящее"&&dt==="3310"&&kt==="1030"&&norm(article)==="оплата поставщику")
+      return "Оплата поставщику";
     return "";
   }
   // Respect explicitly saved 1C document choices when DDS rules are updated.
