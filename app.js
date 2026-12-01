@@ -54,6 +54,47 @@
   function aiValid(x,p,accounts){
     return p&&["Входящее","Исходящее"].includes(x.direction)&&/^\d{4}$/.test(p.debit||"")&&/^\d{4}$/.test(p.credit||"")&&(!accounts.size||accounts.has(p.debit)&&accounts.has(p.credit))&&(x.direction==="Входящее"?p.debit==="1030":p.credit==="1030")&&typeof p.article==="string"&&p.article.trim()&&p.article.length<=250&&["Платёжное поручение входящее","Поступление на расчётный счёт","Платёжное поручение исходящее","Списание с расчётного счёта",C.BANK_FEE_DOCUMENT].includes(p.docType)&&C.validateOperation({...x,...Object.fromEntries(aiFields.map(k=>[k,p[k]])),possibleDuplicate:false})==="ready"&&aiFields.every(k=>!["manual","statement"].includes(x[k+"Source"])||x[k]===p[k]);
   }
+
+  // Match the economic meaning of a bank operation to the non-bank analytics of actual 1C entries.
+  function aiHistoryKind(direction,purpose,name){
+    const t=C.norm(purpose),n=C.norm(name);
+    const kaspi=/kaspi|каспи/.test(t+" "+n);
+    if(!kaspi)return "";
+    if(direction==="Исходящее"&&/возврат.{0,30}продаж/.test(t))return "sale-refund";
+    if(direction==="Входящее"&&/возврат/.test(t)&&/комисси|процессинг|услуг.{0,40}карт/.test(t))return "fee-refund";
+    if(direction==="Входящее"&&/продаж/.test(t)&&!/возврат/.test(t))return "sale";
+    if(direction==="Исходящее"&&/процессинг|комисси.{0,30}банк|услуг.{0,40}операц.{0,25}карт|обслуживани.{0,20}карт/.test(t)&&!/возврат|реклам|подписк|абонент/.test(t))return "fee";
+    return "";
+  }
+  function aiHistoryIndex(hist,bank){
+    const result=new Map();
+    if(!/kaspi|каспи/.test(C.norm(bank)))return result;
+    const add=(kind,p)=>{if(!result.has(kind))result.set(kind,[]);result.get(kind).push(p);};
+    for(const p of hist?.postings||[]){
+      if(p.active===false)continue;
+      const dt=String(p.debit||""),kt=String(p.credit||"");
+      if(!/^\d{4}$/.test(dt)||!/^\d{4}$/.test(kt)||(dt==="1030")===(kt==="1030"))continue;
+      const incoming=dt==="1030",bankSide=incoming?p.debit_subconto:p.credit_subconto,other=incoming?p.credit_subconto:p.debit_subconto;
+      const b=C.norm((bankSide||[]).map(a=>a.name).join(" ")),n=C.norm((other||[]).map(a=>a.name).join(" ")),d=C.norm(p.description||"");
+      if(!/kaspi|каспи/.test(b))continue;
+      if(incoming&&/частное лицо/.test(n)&&/оплата/.test(d))add("sale",p);
+      if(!incoming&&/частное лицо/.test(n)&&/возврат/.test(d))add("sale-refund",p);
+      if(!incoming&&/услуги банка/.test(n)&&/kaspi|каспи/.test(n)&&!/магазин/.test(n)&&/прочее списание/.test(d))add("fee",p);
+      if(incoming&&/услуги банка/.test(n)&&/kaspi|каспи/.test(n)&&/прочее поступление/.test(d))add("fee-refund",p);
+    }
+    return result;
+  }
+  function aiHistoryProposal(x,index,dds){
+    const kind=aiHistoryKind(x.direction,x.purpose,x.name),records=index.get(kind)||[];
+    const pairs=new Set(records.map(p=>String(p.debit)+"|"+String(p.credit)));
+    if(pairs.size!==1||records.length<2)return null;
+    const [debit,credit]=[...pairs][0].split("|");
+    const names=new Set(records.flatMap(p=>(p.cashflow_item_ids||[]).map(id=>dds.get(id))).filter(Boolean));
+    const article=names.size===1?[...names][0]:x.article;
+    const docType=x.docType||C.suggestDocumentType(x.direction,article);
+    return {debit,credit,article,docType,reason:"История 1С: "+records.length+" аналогичных проводок по смыслу и аналитике Kaspi; проверить первичные документы."};
+  }
+
   if(aiRun&&aiPrompt&&aiStatus){
     aiPrompt.disabled=false;aiRun.disabled=false;
     const badge=document.querySelector(".ai-sidebar-head span");if(badge)badge.textContent="AI";
@@ -66,7 +107,8 @@
       const posting=ops.length>0&&/разнес|разнос|раскид|распредел|проводк|выписк|дт.?кт|json|посади|заполни/i.test(prompt);
       if(posting&&!confirm("Проанализировать все "+ops.length+" операций? OpenAI получит суммы, назначения и выбранные сведения истории 1С. Назначения могут содержать конфиденциальные данные. Исходные даты и суммы не изменятся."))return;
       aiRun.disabled=true;aiStatus.textContent="Анализирую…";
-      const snapshot=ops,owner=aiOwner(),original=ops.map(x=>JSON.stringify(x)),patches=new Map(),errors=[];
+      const snapshot=ops,owner=aiOwner(),original=ops.map(x=>JSON.stringify(x)),patches=new Map(),errors=[],diagnostics=new Map();let localCount=0,apiCount=0,partialCount=0;
+      const reject=(i,reason)=>{errors.push(i+1);diagnostics.set(i,reason);};
       const api="https://stoldom-api-production.up.railway.app/api/admin";
       let lastRequest=0;
       async function ask(context){
@@ -78,17 +120,19 @@
         if(!posting){aiStatus.textContent=await ask(null);return;}
         const auth=await fetch(api+"/session",{headers:{Authorization:"Bearer "+token}});if(!auth.ok)throw Error("Сессия истекла. Войдите повторно.");
         const hist=await aiHistory(owner),rules=aiReadRules(owner);
-        const accounts=new Set((hist?.accounts||[]).map(a=>String(a.code||"")));
+        const accounts=new Set((hist?.accounts||[]).map(a=>String(a.code||"").trim()).filter(a=>/^\d{4}$/.test(a)));
         const cpIds=new Map(),byCp=new Map(),contractsByCp=new Map(),dds=new Map();
         for(const c of hist?.counterparties||[]){const bin=String(c.bin||"");if(/^\d{12}$/.test(bin)){if(!cpIds.has(bin))cpIds.set(bin,[]);cpIds.get(bin).push(c.id);}}
         for(const a of hist?.cashflow_items||hist?.cash_flow_items||hist?.dds_items||hist?.dds||hist?.articles||[]){dds.set(a.id,a.name);}
         for(const c of hist?.contracts||[]){if(!contractsByCp.has(c.counterparty_id))contractsByCp.set(c.counterparty_id,[]);contractsByCp.get(c.counterparty_id).push(c);}
         for(const p of hist?.postings||[]){if(p.active===false||!(p.debit==="1030"||p.credit==="1030"))continue;for(const id of p.counterparty_ids||[]){if(!byCp.has(id))byCp.set(id,[]);byCp.get(id).push(p);}}
+        const historyIndex=aiHistoryIndex(hist,company.bank||"");
         const pending=[];
         for(let i=0;i<snapshot.length;i++){
           const x=snapshot[i],rule=rules[aiRuleKey(x)];
-          if(aiValid(x,rule,accounts)){patches.set(i,{...rule,review:true,reason:"Ранее сохранённое ручное правило предприятия; сверить документы."});continue;}
-          const ids=cpIds.get(String(x.bin||""))||[],historical=ids.flatMap(id=>byCp.get(id)||[]).filter(p=>x.direction==="Входящее"?p.debit==="1030":p.credit==="1030");
+          if(aiValid(x,rule,accounts)){patches.set(i,{...rule,review:true,reason:"Ранее сохранённое ручное правило предприятия; сверить документы."});localCount++;continue;}
+          const local=aiHistoryProposal(x,historyIndex,dds);if(aiValid(x,local,accounts)){patches.set(i,local);localCount++;continue;}
+          const ids=cpIds.get(String(x.bin||""))||[],historical=[...new Set([...ids.flatMap(id=>byCp.get(id)||[]),...(historyIndex.get(aiHistoryKind(x.direction,x.purpose,x.name))||[])])].filter(p=>x.direction==="Входящее"?String(p.debit)==="1030":String(p.credit)==="1030");
           const pairs=new Map();
           for(const p of historical){const sub=[...(p.debit_subconto||[]),...(p.credit_subconto||[])].map(a=>aiClean(a.name)).filter(Boolean).slice(0,6);const key=JSON.stringify([p.debit,p.credit,aiClean(p.description),sub]);if(!pairs.has(key))pairs.set(key,{debit:p.debit,credit:p.credit,description:aiClean(p.description),subconto:sub,count:0});pairs.get(key).count++;}
           const contracts=ids.flatMap(id=>contractsByCp.get(id)||[]).slice(0,8);
@@ -103,15 +147,26 @@
             const articles=[...new Set([...dds.values(),...batch.map(b=>b.context.article)].filter(Boolean))].slice(0,200);
             const answer=JSON.parse(await ask({mode:"posting",currency:statementCurrency(),accounts:[...accounts].slice(0,500),articles,documentTypes:["Платёжное поручение входящее","Платёжное поручение исходящее","Поступление на расчётный счёт","Списание с расчётного счёта",C.BANK_FEE_DOCUMENT],operations:batch.map(b=>b.context)}));
             const rows=Array.isArray(answer.rows)?answer.rows:[];
-            for(const b of batch){const found=rows.filter(p=>p.row===b.i+1);if(found.length!==1){errors.push(b.i+1);continue;}const p=found[0],contract=b.contracts[Number(p.contractRef)-1];if(aiValid(snapshot[b.i],p,accounts)&&(!articles.length||articles.includes(p.article))){patches.set(b.i,{...Object.fromEntries(aiFields.map(k=>[k,p[k]])),reason:aiClean(p.reason),review:true,contract:contract?String(contract.name||""):null});}else errors.push(b.i+1);}
-          }catch(e){errors.push(...batch.map(b=>b.i+1));if(/401|403|429|503/.test(e.message))throw e;}
+            for(const b of batch){
+              const found=rows.filter(p=>Number(p?.row)===b.i+1);if(found.length!==1){reject(b.i,"Ответ ИИ не содержит единственной рекомендации для строки");continue;}
+              const raw=found[0],x=snapshot[b.i],p={...raw,debit:String(raw.debit??"").trim(),credit:String(raw.credit??"").trim(),article:String(raw.article??"").trim(),docType:String(raw.docType??"").trim()};
+              const contract=/^[1-8]$/.test(String(p.contractRef))?b.contracts[Number(p.contractRef)-1]:null;
+              const articleAccepted=p.article&&(!articles.length||articles.includes(p.article));
+              if(!articleAccepted)p.article=x.article;
+              if(!p.docType||!["Платёжное поручение входящее","Платёжное поручение исходящее","Поступление на расчётный счёт","Списание с расчётного счёта",C.BANK_FEE_DOCUMENT].includes(p.docType))p.docType=x.docType||C.suggestDocumentType(x.direction,p.article);
+              if(aiValid(x,p,accounts)){
+                if(!articleAccepted)partialCount++;
+                patches.set(b.i,{...Object.fromEntries(aiFields.map(k=>[k,p[k]])),reason:aiClean(p.reason)+(!articleAccepted?" · ДДС оставлена из выписки; проверить.":""),review:true,contract:contract?String(contract.name||""):null});apiCount++;
+              }else reject(b.i,!/^\d{4}$/.test(p.debit)||!/^\d{4}$/.test(p.credit)?"ИИ не указал оба счета":accounts.size&&(!accounts.has(p.debit)||!accounts.has(p.credit))?"Счёт отсутствует в плане счетов 1С":(x.direction==="Входящее"?p.debit!=="1030":p.credit!=="1030")?"Не совпадает банковская сторона проводки":"Несовместимые реквизиты или ручное правило");
+            }
+          }catch(e){for(const b of batch)if(!patches.has(b.i)&&!diagnostics.has(b.i))reject(b.i,"Ошибка запроса или формата ответа: "+String(e.message).slice(0,140));if(/401|403|429|503/.test(e.message))throw e;}
           done+=batch.length;
         }
         if(snapshot!==ops||owner!==aiOwner()||snapshot.some((x,i)=>JSON.stringify(x)!==original[i]))throw Error("Выписка или реквизиты изменились. Предложения не применены.");
         if(!confirm("Анализ завершён. Предложений: "+patches.size+" из "+snapshot.length+". Без допустимого предложения: "+errors.length+". Заполнить таблицу? Все проводки требуют проверки бухгалтером.")){aiStatus.textContent="Анализ завершён, изменения отменены.";return;}
-        snapshot.forEach((x,i)=>{const p=patches.get(i);x.aiReview=p?"ИИ: "+(p.reason||"Сверить проводку с 1С")+(p.contract?" · Предлагаемый договор: "+p.contract:""):"ИИ: нет однозначного допустимого предложения";if(p){for(const k of aiFields){if(!["manual","statement"].includes(x[k+"Source"])){x[k]=p[k];x[k+"Source"]="ai";}}x.debitReason=x.creditReason=x.articleReason=x.aiReview;}x.status=C.validateOperation(x);});
+        snapshot.forEach((x,i)=>{const p=patches.get(i);x.aiReview=p?"ИИ: "+(p.reason||"Сверить проводку с 1С")+(p.contract?" · Предлагаемый договор: "+p.contract:""):"ИИ: "+(diagnostics.get(i)||"нет однозначного допустимого предложения");if(p){for(const k of aiFields){if(!["manual","statement"].includes(x[k+"Source"])){x[k]=p[k];x[k+"Source"]="ai";}}x.debitReason=x.creditReason=x.articleReason=x.aiReview;}x.status=C.validateOperation(x);});
         render();scheduleSave();
-        aiStatus.textContent="Обработано "+snapshot.length+" из "+snapshot.length+". Предложений: "+patches.size+". Без допустимого предложения: "+errors.length+". Все требуют проверки. "+(hist?"История 1С использована.":"История 1С не найдена.")+" Договоры — только рекомендации. Законы и ИСНА пока не подключены.";
+        aiStatus.textContent="Обработано "+snapshot.length+" из "+snapshot.length+". Предложений: "+patches.size+". По истории и правилам: "+localCount+". Через ИИ: "+apiCount+" (ДДС сохранена: "+partialCount+"). Без допустимого предложения: "+errors.length+". "+[...new Set(diagnostics.values())].slice(0,5).join("; ")+". Все требуют проверки. "+(hist?"История 1С использована.":"История 1С не найдена.")+" Договоры — только рекомендации. Законы и ИСНА пока не подключены.";
         if(window.StoldomExchange&&confirm("Скачать единый JSON всех "+snapshot.length+" операций для проверки в 1С? Документы предназначены для создания без проведения.")){
           const auth=await fetch(api+"/session",{headers:{Authorization:"Bearer "+token}});if(!auth.ok)throw Error("Сессия истекла. Войдите повторно.");
           const data=window.StoldomExchange.create(snapshot,company,{filename:fileLabel,reviewNotes,operationType:x=>C.suggestDocumentOperation(x.article,x.docType)});
