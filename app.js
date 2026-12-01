@@ -37,13 +37,38 @@
 
   const aiRun=$("stoldomAiRun"),aiPrompt=$("aiSidebarPrompt"),aiStatus=$("stoldomAiStatus");
   const aiOwner=()=>String(company?.bin||$("companyBinFull")?.textContent||"").replace(/\D/g,"");
-  const aiRuleKey=x=>JSON.stringify([statementCurrency(),C.norm(company.bank||""),String(x.bin||"")||C.norm(x.name||""),x.direction,String(x.knp||""),C.norm(x.purpose||"")]);
+  const ownTransferRuleKey=x=>{
+    const key=C.operationRuleKey(x);
+    const account=String(company?.account||"").replace(/\s/g,"").toUpperCase();
+    const owner=String(company?.bin||"").trim();
+    return key.startsWith('["own-card-transfer",')&&/^\d{12}$/.test(owner)&&/^KZ[A-Z0-9]{18}$/.test(account)&&String(company?.currency||"").toUpperCase()==="KZT"
+      ?JSON.stringify(["confirmed-own-card",account,"KZT",key]):"";
+  };
+  const aiRuleKey=x=>ownTransferRuleKey(x)||JSON.stringify([statementCurrency(),C.norm(company.bank||""),String(x.bin||"")||C.norm(x.name||""),x.direction,String(x.knp||""),C.norm(x.purpose||"")]);
   const aiRulesKey=owner=>"stoldom.confirmed-posting-rules.v1."+owner;
   function aiReadRules(owner){try{return JSON.parse(localStorage.getItem(aiRulesKey(owner))||"{}");}catch{return {};}}
   function aiRememberManual(x){
     const owner=aiOwner();if(!/^\d{12}$/.test(owner)||x.status!=="ready"||!x.purpose||!x.name)return;
     if(!["debit","credit","article","docType"].every(k=>x[k+"Source"]==="manual"))return;
     try{const rules=aiReadRules(owner);rules[aiRuleKey(x)]={debit:x.debit,credit:x.credit,article:x.article,docType:x.docType};localStorage.setItem(aiRulesKey(owner),JSON.stringify(rules));}catch{}
+  }
+  // Store only explicitly confirmed grouped transfers, on this device and for this owner.
+  function rememberConfirmedOwnTransfer(x){
+    const owner=String(company?.bin||"").trim(),key=ownTransferRuleKey(x);
+    if(!key||!aiValid(x,x,new Set())||x.docType!==C.BANK_FEE_DOCUMENT||C.norm(x.article)!=="прочие переводы"||String(x.debit)!=="7210"||String(x.credit)!=="1030"||x.possibleDuplicate&&!x.duplicateConfirmed)return;
+    try{const rules=aiReadRules(owner);rules[key]={debit:x.debit,credit:x.credit,article:x.article,docType:x.docType};localStorage.setItem(aiRulesKey(owner),JSON.stringify(rules));}catch{}
+  }
+  function applyConfirmedOwnTransfers(){
+    const owner=String(company?.bin||"").trim();if(!/^\d{12}$/.test(owner))return 0;
+    const rules=aiReadRules(owner);let count=0;
+    for(const x of ops){
+      const key=ownTransferRuleKey(x),p=key&&rules[key];
+      if(!p||x.possibleDuplicate&&!x.duplicateConfirmed||!aiValid(x,p,new Set()))continue;
+      let changed=false;
+      for(const k of aiFields){if(["manual","statement"].includes(x[k+"Source"]))continue;if(x[k]!==p[k]||x[k+"Source"]!=="manual"){x[k]=p[k];x[k+"Source"]="manual";changed=true;}}
+      if(changed){x.debitReason=x.creditReason=x.articleReason="Подтверждённое бухгалтером локальное правило переводов; сверить в 1С";x.aiReview="Проверить назначение личного перевода и налоговый учёт; не проводить автоматически.";x.status=C.validateOperation(x);count++;}
+    }
+    return count;
   }
   function aiHistory(owner){return new Promise(resolve=>{
     if(!/^\d{12}$/.test(owner)){resolve(null);return;}
@@ -322,6 +347,7 @@
       fileLabel=String(parsed.fileLabel||"Черновик").slice(0,200);
       balances=Array.isArray(parsed.balances)?parsed.balances:[];
       company=C.mergeStatementCompanies([parsed.company||{}]);
+      applyConfirmedOwnTransfers();
       if(ops.length) toast("Восстановлен черновик текущей вкладки: "+ops.length+" операций");
     }catch{try{sessionStorage.removeItem(sessionKey);}catch{}}
   }
@@ -428,6 +454,7 @@
     const account=String(company?.account||"").replace(/\s/g,"").toUpperCase();
     if(!fileLabel||String(company?.bin||"").trim()||account!==match.account||!/^KZ[0-9A-Z]{18}$/.test(account)||!/^\d{12}$/.test(match.bin))return;
     company={...company,bin:match.bin,binSource:"1c-bank-account"};
+    if(applyConfirmedOwnTransfers())render();
     updateStatementCompany();
     $("companyMiniBin").title="ИИН/БИН определён по полному ИИК из истории 1С";
     scheduleSave();
@@ -1290,6 +1317,7 @@
     for(const v of targets){for(const k of ["debit","credit","article","docType"])v[k]=x[k];v.debitSource=v.creditSource=v.articleSource=v.docTypeSource="manual";v.debitReason=v.creditReason="Групповое изменение бухгалтером";C.refreshSuggestedPosting(v);}
     C.markDuplicates(ops);
     for(const v of [x,...targets])aiRememberManual(v);
+    if(applyBulk){rememberConfirmedOwnTransfer(x);applyConfirmedOwnTransfers();}
     closeRowEditor();scheduleSave();
     if(bulk){
       const readyAfter=ops.filter(item=>item.status==="ready").length;
@@ -1863,6 +1891,7 @@
       ops=data.operations.map((x,i)=>({...x,id:i+1}));C.markDuplicates(ops);
       balances=data.balances;
       company=C.mergeStatementCompanies([data.company||{}]);
+      applyConfirmedOwnTransfers();
       $("statementCompany").open=false;
       selected=null;resetOperationMarks();fileLabel=file.name;filter="all";directionFilter="all";resetFilters();
       loadEditor();render();scheduleSave();
