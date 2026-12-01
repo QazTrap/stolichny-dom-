@@ -104,6 +104,8 @@ const fnoTimer=setInterval(()=>{checkFno().catch(()=>{});},86400000);fnoTimer.un
    res.set("Access-Control-Allow-Methods","GET, POST, OPTIONS");
    res.set("Access-Control-Allow-Headers","Authorization, Content-Type");
    if(req.method==="OPTIONS")return res.sendStatus(204);
+   // Browser reads use the owner session; EPF uploads keep connector authentication.
+   if(req.method==="GET")return adminAuth(req,res,next);
    exchangeAuth(req,res,next);
  });
  function exchangeSlot(req,res,next){
