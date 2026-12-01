@@ -34,19 +34,87 @@
   try{ledgerColumnsHidden=localStorage.getItem(ledgerVisibilityKey)==="1";}catch{}
   let ops=[],selected=null,filter="all",directionFilter="all",fileLabel="",saveTimer=0,selectedMonth="",periodFrom="",periodTo="";
 
+
   const aiRun=$("stoldomAiRun"),aiPrompt=$("aiSidebarPrompt"),aiStatus=$("stoldomAiStatus");
+  const aiOwner=()=>String(company?.bin||$("companyBinFull")?.textContent||"").replace(/\D/g,"");
+  const aiRuleKey=x=>JSON.stringify([statementCurrency(),C.norm(company.bank||""),String(x.bin||"")||C.norm(x.name||""),x.direction,String(x.knp||""),C.norm(x.purpose||"")]);
+  const aiRulesKey=owner=>"stoldom.confirmed-posting-rules.v1."+owner;
+  function aiReadRules(owner){try{return JSON.parse(localStorage.getItem(aiRulesKey(owner))||"{}");}catch{return {};}}
+  function aiRememberManual(x){
+    const owner=aiOwner();if(!/^\d{12}$/.test(owner)||x.status!=="ready"||!x.purpose||!x.name)return;
+    if(!["debit","credit","article","docType"].every(k=>x[k+"Source"]==="manual"))return;
+    try{const rules=aiReadRules(owner);rules[aiRuleKey(x)]={debit:x.debit,credit:x.credit,article:x.article,docType:x.docType};localStorage.setItem(aiRulesKey(owner),JSON.stringify(rules));}catch{}
+  }
+  function aiHistory(owner){return new Promise(resolve=>{
+    if(!/^\d{12}$/.test(owner)){resolve(null);return;}
+    try{const q=indexedDB.open("stoldom-accounting-history",1);q.onupgradeneeded=()=>q.result.createObjectStore("companies",{keyPath:"bin"});q.onerror=()=>resolve(null);q.onsuccess=()=>{const db=q.result;const get=db.transaction("companies").objectStore("companies").get(owner);get.onsuccess=()=>{db.close();const d=get.result?.data;resolve(String(d?.organization?.bin||"")===owner?d:null);};get.onerror=()=>{db.close();resolve(null);};};}catch{resolve(null);}
+  });}
+  const aiClean=v=>String(v??"").replace(/\b\d{12}\b/g,"[ИИН/БИН]").replace(/\bKZ[A-Z0-9]{18}\b/gi,"[ИИК]").slice(0,450);
+  const aiFields=["debit","credit","article","docType"];
+  function aiValid(x,p,accounts){
+    return p&&["Входящее","Исходящее"].includes(x.direction)&&/^\d{4}$/.test(p.debit||"")&&/^\d{4}$/.test(p.credit||"")&&(!accounts.size||accounts.has(p.debit)&&accounts.has(p.credit))&&(x.direction==="Входящее"?p.debit==="1030":p.credit==="1030")&&typeof p.article==="string"&&p.article.trim()&&p.article.length<=250&&["Платёжное поручение входящее","Поступление на расчётный счёт","Платёжное поручение исходящее","Списание с расчётного счёта",C.BANK_FEE_DOCUMENT].includes(p.docType)&&C.validateOperation({...x,...Object.fromEntries(aiFields.map(k=>[k,p[k]])),possibleDuplicate:false})==="ready"&&aiFields.every(k=>!["manual","statement"].includes(x[k+"Source"])||x[k]===p[k]);
+  }
   if(aiRun&&aiPrompt&&aiStatus){
     aiPrompt.disabled=false;aiRun.disabled=false;
     const badge=document.querySelector(".ai-sidebar-head span");if(badge)badge.textContent="AI";
+    aiStatus.style.whiteSpace="pre-wrap";aiStatus.style.overflowWrap="anywhere";
     aiRun.addEventListener("click",async()=>{
       const token=sessionStorage.getItem("stoldomAdminSession");
       aiStatus.hidden=false;
       if(!token){aiStatus.textContent="Сначала войдите в личный кабинет.";return;}
       const prompt=aiPrompt.value.trim();if(!prompt)return;
-      const context=ops.length?{currency:statementCurrency(),total:ops.length,operations:ops.slice(0,100).map((x,i)=>({row:i+1,date:x.date,amount:x.amount,direction:x.direction,knp:x.knp,purpose:String(x.purpose||"").replace(/\b\d{12}\b/g,"[ИИН/БИН]").replace(/\bKZ[A-Z0-9]{18}\b/gi,"[ИИК]").slice(0,400),debit:x.debit,credit:x.credit}))}:null;
-      if(context&&!confirm("Передать до 100 операций выписки в OpenAI для анализа? Назначения платежей могут содержать конфиденциальные сведения."))return;
+      const posting=ops.length>0&&/разнес|разнос|раскид|распредел|проводк|выписк|дт.?кт|json|посади|заполни/i.test(prompt);
+      if(posting&&!confirm("Проанализировать все "+ops.length+" операций? OpenAI получит суммы, назначения и выбранные сведения истории 1С. Назначения могут содержать конфиденциальные данные. Исходные даты и суммы не изменятся."))return;
       aiRun.disabled=true;aiStatus.textContent="Анализирую…";
-      try{const r=await fetch("https://stoldom-api-production.up.railway.app/api/admin/ai",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+token},body:JSON.stringify({prompt,context})});const d=await r.json();if(!r.ok)throw Error(d.error||"Ошибка "+r.status);aiStatus.textContent=(ops.length>100?"Проанализированы первые 100 операций.\n\n":"")+d.answer;aiStatus.style.whiteSpace="pre-wrap";aiStatus.style.overflowWrap="anywhere";}catch(e){aiStatus.textContent=e.message;}finally{aiRun.disabled=false;}
+      const snapshot=ops,owner=aiOwner(),original=ops.map(x=>JSON.stringify(x)),patches=new Map(),errors=[];
+      const api="https://stoldom-api-production.up.railway.app/api/admin";
+      let lastRequest=0;
+      async function ask(context){
+        const delay=3100-(Date.now()-lastRequest);if(delay>0)await new Promise(r=>setTimeout(r,delay));lastRequest=Date.now();
+        const r=await fetch(api+"/ai",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+token},body:JSON.stringify({prompt,context})});
+        const d=await r.json();if(!r.ok)throw Error(d.error||"Ошибка "+r.status);return d.answer;
+      }
+      try{
+        if(!posting){aiStatus.textContent=await ask(null);return;}
+        const hist=await aiHistory(owner),rules=aiReadRules(owner);
+        const accounts=new Set((hist?.accounts||[]).map(a=>String(a.code||"")));
+        const cpIds=new Map(),byCp=new Map(),contractsByCp=new Map(),dds=new Map();
+        for(const c of hist?.counterparties||[]){const bin=String(c.bin||"");if(/^\d{12}$/.test(bin)){if(!cpIds.has(bin))cpIds.set(bin,[]);cpIds.get(bin).push(c.id);}}
+        for(const a of hist?.cashflow_items||hist?.dds||[]){dds.set(a.id,a.name);}
+        for(const c of hist?.contracts||[]){if(!contractsByCp.has(c.counterparty_id))contractsByCp.set(c.counterparty_id,[]);contractsByCp.get(c.counterparty_id).push(c);}
+        for(const p of hist?.postings||[]){if(p.active===false||!(p.debit==="1030"||p.credit==="1030"))continue;for(const id of p.counterparty_ids||[]){if(!byCp.has(id))byCp.set(id,[]);byCp.get(id).push(p);}}
+        const pending=[];
+        for(let i=0;i<snapshot.length;i++){
+          const x=snapshot[i],rule=rules[aiRuleKey(x)];
+          if(aiValid(x,rule,accounts)){patches.set(i,{...rule,review:true,reason:"Ранее сохранённое ручное правило предприятия; сверить документы."});continue;}
+          const ids=cpIds.get(String(x.bin||""))||[],historical=ids.flatMap(id=>byCp.get(id)||[]).filter(p=>x.direction==="Входящее"?p.debit==="1030":p.credit==="1030");
+          const pairs=new Map();
+          for(const p of historical){const sub=[...(p.debit_subconto||[]),...(p.credit_subconto||[])].map(a=>aiClean(a.name)).filter(Boolean).slice(0,6);const key=JSON.stringify([p.debit,p.credit,aiClean(p.description),sub]);if(!pairs.has(key))pairs.set(key,{debit:p.debit,credit:p.credit,description:aiClean(p.description),subconto:sub,count:0});pairs.get(key).count++;}
+          const contracts=ids.flatMap(id=>contractsByCp.get(id)||[]).slice(0,8);
+          pending.push({i,contracts,context:{row:i+1,date:x.date,amount:x.amount,direction:x.direction,knp:x.knp,purpose:aiClean(x.purpose),name:aiClean(x.name),debit:x.debit,credit:x.credit,article:x.article,docType:x.docType,history:[...pairs.values()].sort((a,b)=>b.count-a.count).slice(0,5),contracts:contracts.map((c,j)=>({ref:String(j+1),name:aiClean(c.name),type:aiClean(c.type),date:c.date}))}});
+        }
+        let done=snapshot.length-pending.length;
+        for(let i=0;i<pending.length;i+=15){
+          if(snapshot!==ops||owner!==aiOwner())throw Error("Выписка изменилась; обработка остановлена");
+          const batch=pending.slice(i,i+15);
+          aiStatus.textContent="Обработано "+done+" из "+snapshot.length+" ("+Math.floor(done/snapshot.length*100)+"%).";
+          try{
+            const answer=JSON.parse(await ask({mode:"posting",currency:statementCurrency(),accounts:[...accounts].slice(0,500),articles:[...new Set([...dds.values(),...batch.map(b=>b.context.article)].filter(Boolean))].slice(0,200),documentTypes:["Платёжное поручение входящее","Платёжное поручение исходящее","Поступление на расчётный счёт","Списание с расчётного счёта",C.BANK_FEE_DOCUMENT],operations:batch.map(b=>b.context)}));
+            const rows=Array.isArray(answer.rows)?answer.rows:[];
+            for(const b of batch){const found=rows.filter(p=>p.row===b.i+1);if(found.length!==1){errors.push(b.i+1);continue;}const p=found[0],contract=b.contracts[Number(p.contractRef)-1];if(aiValid(snapshot[b.i],p,accounts)){patches.set(b.i,{...Object.fromEntries(aiFields.map(k=>[k,p[k]])),reason:aiClean(p.reason),review:true,contract:contract?String(contract.name||""):null});}else errors.push(b.i+1);}
+          }catch(e){errors.push(...batch.map(b=>b.i+1));if(/401|403|429|503/.test(e.message))throw e;}
+          done+=batch.length;
+        }
+        if(snapshot!==ops||owner!==aiOwner()||snapshot.some((x,i)=>JSON.stringify(x)!==original[i]))throw Error("Выписка или реквизиты изменились. Предложения не применены.");
+        if(!confirm("Анализ завершён. Предложений: "+patches.size+" из "+snapshot.length+". Без допустимого предложения: "+errors.length+". Заполнить таблицу? Все проводки требуют проверки бухгалтером.")){aiStatus.textContent="Анализ завершён, изменения отменены.";return;}
+        snapshot.forEach((x,i)=>{const p=patches.get(i);x.aiReview=p?"ИИ: "+(p.reason||"Сверить проводку с 1С")+(p.contract?" · Предлагаемый договор: "+p.contract:""):"ИИ: нет однозначного допустимого предложения";if(p){for(const k of aiFields){if(!["manual","statement"].includes(x[k+"Source"])){x[k]=p[k];x[k+"Source"]="ai";}}x.debitReason=x.creditReason=x.articleReason=x.aiReview;}x.status=C.validateOperation(x);});
+        render();scheduleSave();
+        aiStatus.textContent="Обработано "+snapshot.length+" из "+snapshot.length+". Предложений: "+patches.size+". Без допустимого предложения: "+errors.length+". Все требуют проверки. "+(hist?"История 1С использована.":"История 1С не найдена.")+" Договоры — только рекомендации. Законы и ИСНА пока не подключены.";
+        if(window.StoldomExchange&&confirm("Скачать единый JSON всех "+snapshot.length+" операций для проверки в 1С? Документы предназначены для создания без проведения.")){
+          const data=window.StoldomExchange.create(snapshot,company,{filename:fileLabel,reviewNotes,operationType:x=>C.suggestDocumentOperation(x.article,x.docType)});
+          const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:"application/json;charset=utf-8"}));const a=document.createElement("a");a.href=url;a.download="STOLDOM_1C_AI_"+new Date().toISOString().slice(0,10)+".json";document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
+        }
+      }catch(e){aiStatus.textContent="Ошибка: "+e.message;}finally{aiRun.disabled=false;}
     });
   }
 
@@ -143,7 +211,7 @@
         purpose:str("purpose"),comment:str("comment"),amount,direction:["Входящее","Исходящее"].includes(str("direction"))?str("direction"):"",
         docType:str("docType"),docTypeSource:str("docTypeSource"),article:str("article"),articleSource:str("articleSource"),articleReason:str("articleReason"),articleConfidence:str("articleConfidence"),knp:str("knp"),bankRef:str("bankRef"),debit:str("debit"),credit:str("credit"),debitSource:str("debitSource"),creditSource:str("creditSource"),debitReason:str("debitReason"),creditReason:str("creditReason"),
         isBankFee:x.isBankFee===true,bik:str("bik"),bin:str("bin"),counterpartyAccount:str("counterpartyAccount"),sourceDoc:str("sourceDoc"),docNumber:str("docNumber"),sourceSheet:str("sourceSheet"),
-        possibleDuplicate:false,duplicateConfirmed:!!x.duplicateConfirmed,status:"review"
+        aiReview:str("aiReview"),possibleDuplicate:false,duplicateConfirmed:!!x.duplicateConfirmed,status:"review"
       };
     });
   }
@@ -167,7 +235,7 @@
   }
   function recomputeArticle(x) {
     // Never overwrite a choice explicitly saved by the accountant.
-    if(x.articleSource==="manual")return false;
+    if(["manual","ai"].includes(x.articleSource))return false;
     const proposal=C.suggestArticleDetailed(x.isBankFee?"Комиссия банка":x.purpose,x.direction,x.knp,x.originalName||x.name);
     const changed=x.article!==proposal.article;
     x.article=proposal.article;
@@ -899,7 +967,7 @@
       '<td class="operation-check"><input type="checkbox" data-mark-operation aria-label="Выбрать операцию" '+(markedOperationIds.has(x.id)?'checked':'')+'></td>'+
       '<td>'+show(x.date||"Проверить дату")+'</td>'+
       '<td>'+directionDropdown(x.direction)+'</td>'+
-      '<td>'+counterpartyButton(x)+'<div style="font-size:11px;color:#777;margin-top:2px" title="Проверка по реестру НДС пока недоступна">НДС: в разработке <svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" style="width:12px;height:12px;vertical-align:-2px;margin-left:2px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round"><use href="#ic-wrench"></use></svg></div>'+(x.possibleDuplicate&&!x.duplicateConfirmed?'<div class="notice">Возможный дубль</div>':"")+'</td>'+
+      '<td>'+counterpartyButton(x)+'<div style="font-size:11px;color:#777;margin-top:2px" title="Проверка по реестру НДС пока недоступна">НДС: в разработке <svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" style="width:12px;height:12px;vertical-align:-2px;margin-left:2px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round"><use href="#ic-wrench"></use></svg></div>'+(x.possibleDuplicate&&!x.duplicateConfirmed?'<div class="notice">Возможный дубль</div>':"")+(x.aiReview?'<div class="notice" title="'+show(x.aiReview)+'">ИИ: проверить</div>':"")+'</td>'+
       '<td class="amount">'+fmt(x.amount)+'</td>'+
       '<td class="account-cell">'+accountPicker(x,"debit")+'</td>'+
       '<td class="account-cell">'+accountPicker(x,"credit")+'</td>'+
@@ -1129,6 +1197,7 @@
     const bulk=applyBulk?C.applyPostingToSimilar(ops,x,originalRuleKey):null;
     for(const v of targets){for(const k of ["debit","credit","article","docType"])v[k]=x[k];v.debitSource=v.creditSource=v.articleSource=v.docTypeSource="manual";v.debitReason=v.creditReason="Групповое изменение бухгалтером";C.refreshSuggestedPosting(v);}
     C.markDuplicates(ops);
+    for(const v of [x,...targets])aiRememberManual(v);
     closeRowEditor();scheduleSave();
     if(bulk){
       const readyAfter=ops.filter(item=>item.status==="ready").length;
@@ -1381,7 +1450,7 @@
     if(x.possibleDuplicate&&!x.duplicateConfirmed)a.push("Возможный дубль");
     return a;
   }
-  function reviewNotes(x){return [...issues(x),...C.reconciliationNotes(x)];}
+  function reviewNotes(x){return [...issues(x),...C.reconciliationNotes(x),...(x.aiReview?[x.aiReview]:[])];}
   function renderPreview(){
     const unfinished=ops.filter(x=>x.status!=="ready");
     const filled=ops.filter(x=>x.status==="ready");
