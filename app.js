@@ -33,6 +33,23 @@
   let ledgerColumnsHidden=false;
   try{ledgerColumnsHidden=localStorage.getItem(ledgerVisibilityKey)==="1";}catch{}
   let ops=[],selected=null,filter="all",directionFilter="all",fileLabel="",saveTimer=0,selectedMonth="",periodFrom="",periodTo="";
+
+  const aiRun=$("stoldomAiRun"),aiPrompt=$("aiSidebarPrompt"),aiStatus=$("stoldomAiStatus");
+  if(aiRun&&aiPrompt&&aiStatus){
+    aiPrompt.disabled=false;aiRun.disabled=false;
+    const badge=document.querySelector(".ai-sidebar-head span");if(badge)badge.textContent="AI";
+    aiRun.addEventListener("click",async()=>{
+      const token=sessionStorage.getItem("stoldomAdminSession");
+      aiStatus.hidden=false;
+      if(!token){aiStatus.textContent="Сначала войдите в личный кабинет.";return;}
+      const prompt=aiPrompt.value.trim();if(!prompt)return;
+      const context=ops.length?{currency:statementCurrency(),total:ops.length,operations:ops.slice(0,100).map((x,i)=>({row:i+1,date:x.date,amount:x.amount,direction:x.direction,knp:x.knp,purpose:String(x.purpose||"").replace(/\b\d{12}\b/g,"[ИИН/БИН]").replace(/\bKZ[A-Z0-9]{18}\b/gi,"[ИИК]").slice(0,400),debit:x.debit,credit:x.credit}))}:null;
+      if(context&&!confirm("Передать до 100 операций выписки в OpenAI для анализа? Назначения платежей могут содержать конфиденциальные сведения."))return;
+      aiRun.disabled=true;aiStatus.textContent="Анализирую…";
+      try{const r=await fetch("https://stoldom-api-production.up.railway.app/api/admin/ai",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+token},body:JSON.stringify({prompt,context})});const d=await r.json();if(!r.ok)throw Error(d.error||"Ошибка "+r.status);aiStatus.textContent=(ops.length>100?"Проанализированы первые 100 операций.\n\n":"")+d.answer;aiStatus.style.whiteSpace="pre-wrap";aiStatus.style.overflowWrap="anywhere";}catch(e){aiStatus.textContent=e.message;}finally{aiRun.disabled=false;}
+    });
+  }
+
   // Conservative historical suggestions: only exact counterparty and bank-side match.
   document.addEventListener("click",event=>{
     if(!event.target.closest("#stHistoryApply"))return;
