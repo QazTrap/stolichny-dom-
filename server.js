@@ -52,17 +52,9 @@ function exportHeaders(req,res,next){
     res.set("Access-Control-Allow-Headers","Authorization");}
   next();
 }
-let exportFailureWindow=0,exportFailures=0;
+// Legacy export endpoint now accepts only a valid STOLDOM login session.
 app.options(exportAuthPath,exportHeaders,(_req,res)=>res.sendStatus(204));
-app.post(exportAuthPath,exportHeaders,(req,res)=>{
-  const key=process.env.STOLDOM_EXPORT_ACCESS_KEY;
-  if(!key||key.length<24)return res.status(503).json({error:"Закрытый экспорт ещё не настроен."});
-  const digest=v=>createHash("sha256").update(v).digest();
-  const now=Date.now();if(now-exportFailureWindow>=60000){exportFailureWindow=now;exportFailures=0;}
-  if(exportFailures>=10){res.set("Retry-After","60");return res.status(429).json({error:"Повторите через минуту."});}
-  if(!timingSafeEqual(digest(req.get("Authorization")||""),digest("Bearer "+key))){exportFailures++;return res.status(401).json({error:"Неверный код доступа."});}
-  return res.json({ok:true});
-});
+app.post(exportAuthPath,exportHeaders,adminAuth,(_req,res)=>res.json({ok:true}));
 app.get("/api/health",(_req,res)=>{
   res.set("Cache-Control","no-store");
   res.json({ok:true,service:"STOLDOM.SITE",module:"bank-statement-workspace",dataProcessing:"browser-only"});
