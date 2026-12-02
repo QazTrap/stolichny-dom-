@@ -58,6 +58,26 @@
     if(!key||!aiValid(x,x,new Set())||x.docType!==C.BANK_FEE_DOCUMENT||C.norm(x.article)!=="прочие переводы"||String(x.debit)!=="7210"||String(x.credit)!=="1030"||x.possibleDuplicate&&!x.duplicateConfirmed)return;
     try{const rules=aiReadRules(owner);rules[key]={debit:x.debit,credit:x.credit,article:x.article,docType:x.docType};localStorage.setItem(aiRulesKey(owner),JSON.stringify(rules));}catch{}
   }
+  // Profile-specific historical suggestion; never overwrite explicit accountant choices.
+  function kaspiAdvertisingProfile(x){
+    if(String(company?.bin||"").trim()!=="810923402307"||String(company?.account||"").replace(/\s/g,"").toUpperCase()!=="KZ20722S000006737878")return null;
+    if(x.direction!=="Исходящее"||String(x.bin||"").trim()!=="081040010463"||String(x.knp||"").trim()!=="858"||!/рекламн.{0,15}услуг|услуг.{0,15}реклам/.test(C.norm(x.purpose))||/возврат/.test(C.norm(x.purpose)))return null;
+    return {debit:"7210",credit:"1030",article:"Расчеты с поставщиками и подрядчиками",docType:C.BANK_FEE_DOCUMENT,reason:"Образец 1С №603: услуги рекламы; статья затрат «Услуги банка KASPI BANK» требует сверки."};
+  }
+  function applyKaspiAdvertisingProfile(){
+    for(const x of ops){
+      const p=kaspiAdvertisingProfile(x);if(!p||!aiValid(x,p,new Set()))continue;
+      for(const k of aiFields){if(!["manual","statement"].includes(x[k+"Source"])){x[k]=p[k];x[k+"Source"]="ai";}}
+      x.debitReason=x.creditReason=x.articleReason=p.reason;
+      x.aiReview=p.reason;
+      if(!x.comment)x.comment="Услуги рекламы";
+      x.status=C.validateOperation(x);
+    }
+  }
+  function profileOperationType(x){
+    const p=kaspiAdvertisingProfile(x);
+    return p&&x.docType===p.docType&&x.debit===p.debit&&x.credit===p.credit&&x.article===p.article?"Прочее списание безналичных денежных средств":C.suggestDocumentOperation(x.article,x.docType,x);
+  }
   function applyConfirmedOwnTransfers(){
     const owner=String(company?.bin||"").trim();if(!/^\d{12}$/.test(owner))return 0;
     const rules=aiReadRules(owner);let count=0;
@@ -182,6 +202,7 @@
         const pending=[];
         for(let i=0;i<snapshot.length;i++){
           const x=snapshot[i],rule=rules[aiRuleKey(x)];
+          const profile=kaspiAdvertisingProfile(x);if(aiValid(x,profile,accounts)){patches.set(i,{...profile,review:true});localCount++;continue;}
           if(aiValid(x,rule,accounts)){patches.set(i,{...rule,review:true,reason:"Ранее сохранённое ручное правило предприятия; сверить документы."});localCount++;continue;}
           const local=aiHistoryProposal(x,historyIndex,dds);if(aiValid(x,local,accounts)){patches.set(i,local);localCount++;continue;}
           const bin=String(x.bin||"").trim(),nameIds=cpNames.get(C.norm(x.originalName||x.name||""))||[];const ids=/^\d{12}$/.test(bin)?(cpIds.get(bin)||[]):nameIds.length===1?nameIds:[],historical=[...new Set([...ids.flatMap(id=>byCp.get(id)||[]),...(historyIndex.get(aiHistoryKind(x.direction,x.purpose,x.name))||[])])].filter(p=>x.direction==="Входящее"?String(p.debit)==="1030":String(p.credit)==="1030");
@@ -228,7 +249,7 @@
         if(legal)aiAppendLegalSources(legal);
         if(window.StoldomExchange&&confirm("Скачать единый JSON всех "+snapshot.length+" операций для проверки в 1С? Документы предназначены для создания без проведения.")){
           const auth=await fetch(api+"/session",{headers:{Authorization:"Bearer "+token}});if(!auth.ok)throw Error("Сессия истекла. Войдите повторно.");
-          const data=window.StoldomExchange.create(snapshot,company,{filename:fileLabel,reviewNotes,operationType:x=>C.suggestDocumentOperation(x.article,x.docType,x)});
+          const data=window.StoldomExchange.create(snapshot,company,{filename:fileLabel,reviewNotes,operationType:profileOperationType});
           const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:"application/json;charset=utf-8"}));const a=document.createElement("a");a.href=url;a.download="STOLDOM_1C_AI_"+new Date().toISOString().slice(0,10)+".json";document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
         }
       }catch(e){aiStatus.textContent="Ошибка: "+e.message;}finally{aiRun.disabled=false;}
@@ -348,6 +369,7 @@
       balances=Array.isArray(parsed.balances)?parsed.balances:[];
       company=C.mergeStatementCompanies([parsed.company||{}]);
       applyConfirmedOwnTransfers();
+      applyKaspiAdvertisingProfile();
       if(ops.length) toast("Восстановлен черновик текущей вкладки: "+ops.length+" операций");
     }catch{try{sessionStorage.removeItem(sessionKey);}catch{}}
   }
@@ -458,7 +480,7 @@
     const account=String(company?.account||"").replace(/\s/g,"").toUpperCase();
     if(!fileLabel||String(company?.bin||"").trim()||account!==match.account||!/^KZ[0-9A-Z]{18}$/.test(account)||!/^\d{12}$/.test(match.bin))return;
     company={...company,bin:match.bin,binSource:"1c-bank-account"};
-    if(applyConfirmedOwnTransfers())render();
+    const transferChanges=applyConfirmedOwnTransfers();applyKaspiAdvertisingProfile();if(transferChanges||ops.length)render();
     updateStatementCompany();
     $("companyMiniBin").title="ИИН/БИН определён по полному ИИК из истории 1С";
     scheduleSave();
@@ -1276,8 +1298,8 @@
     $("operationMeta").textContent=(x.date||"Дата не определена")+" · "+fmt(x.amount)+(x.docNumber?" · Документ "+x.docNumber:"");
     $("operationDirection").value=x.direction||"";
     $("docType").value=x.docType||"";
-    $("operationKindHint").textContent=C.suggestDocumentOperation(x.article,x.docType,x)
-      ? "Вид операции в 1С: "+C.suggestDocumentOperation(x.article,x.docType,x)+" (проверьте настройки своей базы)."
+    $("operationKindHint").textContent=profileOperationType(x)
+      ? "Вид операции в 1С: "+profileOperationType(x)+" (проверьте настройки своей базы)."
       : "Тип документа можно изменить вручную.";
     $("counterparty").value=x.name;
     $("purpose").value=x.purpose;
@@ -1551,6 +1573,7 @@
       const eligible=ops.filter(x=>x.articleSource!=="manual");
       const changed=eligible.filter(recomputeArticle).length;
       const documentUpdates=ops.filter(C.refreshSuggestedDocument).length;
+      applyKaspiAdvertisingProfile();
       C.markDuplicates(ops);loadEditor();render();scheduleSave();
       toast("ДДС обновлено: "+changed+"; типов документов обновлено: "+documentUpdates+". Ручные значения сохранены.");
     }catch(err){toast(err.message||"Не удалось пересчитать ДДС");}
@@ -1636,7 +1659,7 @@
     try{
       await verifyExportAccess(token);
       if(!window.StoldomExchange)throw Error("Модуль JSON не загружен. Обновите страницу.");
-      const data=window.StoldomExchange.create(selectedRows,company,{filename:fileLabel,reviewNotes,operationType:x=>C.suggestDocumentOperation(x.article,x.docType,x)});
+      const data=window.StoldomExchange.create(selectedRows,company,{filename:fileLabel,reviewNotes,operationType:profileOperationType});
       const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:"application/json;charset=utf-8"}));
       const a=document.createElement("a");a.href=url;a.download="STOLDOM_1C_"+(marked?"selected_":directionFilter==="Входящее"?"incoming_":directionFilter==="Исходящее"?"outgoing_":"")+new Date().toISOString().slice(0,10)+".json";
       document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
@@ -1655,7 +1678,7 @@
     }
     if(!window.XLSX){toast("Не удалось загрузить библиотеку Excel");return;}
     const headers=["№","Дата","Направление","Контрагент","БИН/ИИН","Назначение платежа","Комментарий банка","Сумма, "+(statementCurrency()==="KZT"?"₸":statementCurrency()),"Статья ДДС","Основание подбора ДДС","КНП","Документ 1С","Вид операции в 1С (предложение)","Дебет","Кредит","Номер документа","Статус","Что проверить","Лист источника"];
-    const rows=ops.map((x,i)=>[i+1,x.date,x.direction,safeText(x.name),safeText(x.bin),safeText(x.purpose),safeText(x.comment),Number(x.amount),safeText(x.article),safeText(x.articleReason),safeText(x.knp),x.docType,safeText(C.suggestDocumentOperation(x.article,x.docType,x)),x.debit,x.credit,safeText(x.docNumber),
+    const rows=ops.map((x,i)=>[i+1,x.date,x.direction,safeText(x.name),safeText(x.bin),safeText(x.purpose),safeText(x.comment),Number(x.amount),safeText(x.article),safeText(x.articleReason),safeText(x.knp),x.docType,safeText(profileOperationType(x)),x.debit,x.credit,safeText(x.docNumber),
       x.status==="ready"?"Реквизиты заполнены":"Требует заполнения",safeText(reviewNotes(x).join("; ")||"Сверить с 1С"),safeText(x.sourceSheet)]);
     const workbook=XLSX.utils.book_new();
     function sheet(name,data,widths){
@@ -1910,6 +1933,7 @@
       balances=data.balances;
       company=C.mergeStatementCompanies([data.company||{}]);
       applyConfirmedOwnTransfers();
+      applyKaspiAdvertisingProfile();
       $("statementCompany").open=false;
       selected=null;resetOperationMarks();fileLabel=file.name;filter="all";directionFilter="all";resetFilters();
       loadEditor();render();scheduleSave();
