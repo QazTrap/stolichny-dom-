@@ -443,8 +443,12 @@
       (!amount||amountKey(x.amount)===amount)&&
       (!article||ddsArticleKey(x)===article));
   }
+  // Keep the actual operation filter independent of browser form restoration/autofill.
+  let operationSearchQuery="";
+  function syncOperationSearch(){const field=$("search");if(field.value!==operationSearchQuery)field.value=operationSearchQuery;}
   function currentRows(dateRows){
-    const query=C.norm($("search").value);
+    syncOperationSearch();
+    const query=C.norm(operationSearchQuery);
     return dateRows.filter(x=>(filter==="all"||x.status===filter)&&(directionFilter==="all"||x.direction===directionFilter)&&
       (!query||C.norm([x.name,x.originalName,x.purpose,x.article,x.docType,x.bin,x.docNumber,x.date,x.comment].join(" ")).includes(query)));
   }
@@ -524,6 +528,7 @@
         filter==="ready"?"Полностью заполнены":"Проверить");
       if(directionFilter!=="all")applied.push(directionFilter==="Входящее"?"Входящие":"Исходящие");
       if(ddsFilter)applied.push("Статья ДДС: "+($("ddsArticleFilter").selectedOptions[0]?.textContent||"выбрана"));
+      if(operationSearchQuery.trim())applied.push("Поиск");
       if(!applied.length)applied.push("поиск или другие фильтры");
       $("activeFilterText").textContent="Активен фильтр («"+applied.join(" · ")+"»). Показано "+visible.length+
         " из "+ops.length+" операций. Суммы в карточках относятся только к выбранным операциям.";
@@ -1107,7 +1112,7 @@
       '<td>'+fieldDropdown("article","Статья ДДС",x.article||"Не указана")+'</td>'+
       '<td>'+fieldDropdown("docType","Тип документа 1С",x.docType||"Не выбран")+'</td>'+
       '<td class="statement-comment" title="'+show(x.comment?x.comment:(x.purpose?"Назначение платежа из выписки: "+x.purpose:"В выписке не найден ни комментарий, ни назначение платежа"))+'"><span class="comment-preview">'+show(x.comment||x.purpose||"—")+'</span></td></tr>'
-    ).join(""):'<tr><td colspan="'+(ledgerColumnsHidden?8:10)+'" class="empty">'+(fileLabel?"В выписке нет операций за выбранный период":"Операции не найдены")+'</td></tr>';
+    ).join(""):'<tr><td colspan="'+(ledgerColumnsHidden?8:10)+'" class="empty">'+(fileLabel?(operationSearchQuery.trim()?"По поиску ничего не найдено. Очистите поле поиска.":"Нет операций по выбранным фильтрам"):"Операции не найдены")+'</td></tr>';
     if(selected!==null)attachRowEditor($("rows").querySelector('tr[data-id="'+selected+'"]'));
     syncLedgerVisibility();
     $("shownCount").textContent=ops.length?"Показано "+shown.length+" из "+visible.length+" по фильтру (всего "+ops.length+")":"Операций пока нет";
@@ -1512,7 +1517,17 @@
     const openKgdLink=()=>{const match=location.hash.match(/^#kgd=(\d{12})$/);if(!match)return;lookupSequence++;lookupResults.replaceChildren();lookupStatus.textContent="";updateKgdAuth();if(!lookupDialog.open)lookupDialog.showModal();lookupInput.value=match[1];lookupInput.focus();history.replaceState(null,"",location.pathname+location.search);};
     window.addEventListener("hashchange",openKgdLink);openKgdLink();
   }
-  $("search").addEventListener("input",render);
+  const operationSearchField=$("search");
+  operationSearchField.addEventListener("input",event=>{
+    // Only accept edits made while the accountant is actually using this search field.
+    if(document.activeElement!==operationSearchField){syncOperationSearch();return;}
+    operationSearchQuery=operationSearchField.value;render();
+  });
+  operationSearchField.addEventListener("focus",syncOperationSearch);
+  operationSearchField.addEventListener("blur",syncOperationSearch);
+  window.addEventListener("pageshow",syncOperationSearch);
+  window.addEventListener("focus",syncOperationSearch);
+  document.addEventListener("visibilitychange",()=>{if(!document.hidden)syncOperationSearch();});
   $("counterpartyFilter")?.addEventListener("change",render);
   $("amountColumnFilter")?.addEventListener("change",render);
   $("ddsArticleFilter")?.addEventListener("change",render);
@@ -1674,7 +1689,7 @@
     periodFrom="";periodTo="";
     selectedMonth="";
     closeDateCalendar();
-    $("search").value="";
+    operationSearchQuery="";syncOperationSearch();
     if($("counterpartyFilter"))$("counterpartyFilter").value="";
     if($("dateColumnFilter"))$("dateColumnFilter").value="";
     if($("amountColumnFilter"))$("amountColumnFilter").value="";
@@ -1907,7 +1922,7 @@
     }
   });
   initTableScroll();
-  restoreDraft();updateCounterpartyFilter();updateValueColumnFilters();loadEditor();render();
+  syncOperationSearch();restoreDraft();updateCounterpartyFilter();updateValueColumnFilters();loadEditor();render();
 })();
 
 
