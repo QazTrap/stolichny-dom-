@@ -457,7 +457,7 @@ body.is-processing label[for="fileInput"]{pointer-events:none;opacity:.6}
    <div class="workspace">
    <section class="tablecard">
     <div class="tabletop">
-     <div class="operations-heading"><strong>Операции</strong><div class="search-field"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ic-search"></use></svg><input class="search" id="search" type="search" aria-label="Поиск по операциям, контрагентам, статьям ДДС и назначению" placeholder="Поиск....."></div></div>
+     <div class="operations-heading"><strong>Операции</strong><div class="search-field"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ic-search"></use></svg><input class="search" id="search" name="stoldom_statement_operations_filter" type="search" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore aria-label="Поиск по операциям, контрагентам, статьям ДДС и назначению" placeholder="Поиск....."></div></div>
      <div class="counterparty-lookup-toolbar"><button class="btn outline" type="button" id="openCounterpartyLookup"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ic-search"></use></svg> Сведения по контрагентам</button><span class="muted" id="tableCaption" hidden style="display:none!important">Сначала загрузите банковскую выписку</span></div>
     </div>
     <div class="table-scroll-top" id="tableScrollTop" aria-label="Горизонтальная прокрутка таблицы операций" role="region" tabindex="0"><div id="tableScrollTopSpacer"></div></div>
@@ -572,7 +572,7 @@ body.is-processing label[for="fileInput"]{pointer-events:none;opacity:.6}
 <script src="/kgd-brand.js?v=1" defer></script>
 <script src="/kgd-export.js?v=20261127-labels-stats-page" defer></script>
 <script src="/stoldom-exchange.js?v=1" defer></script>
-<script src="/app.js?v=authenticated-export-20261202" defer></script>
+<script src="/app.js?v=operation-search-20261202-2" defer></script>
 <script src="/reconciliation.js?v=20261125-act-draft-2" defer></script>
 <script>
 document.querySelectorAll('.ai-sidebar [data-ai-prompt]').forEach(function(button){
