@@ -140,6 +140,7 @@ app.post("/api/admin/login",express.json({limit:"4kb"}),(req,res)=>{
 });
 function adminAuth(req,res,next){const token=(req.get("Authorization")||"").replace(/^Bearer /,"");if(!(adminSessions.get(token)>Date.now()))return res.sendStatus(401);req.adminToken=token;next();}
 app.get("/api/admin/session",adminAuth,(_req,res)=>res.json({ok:true}));
+require("./r2-library")(app,adminAuth);
 app.post("/api/admin/logout",adminAuth,(req,res)=>{adminSessions.delete(req.adminToken);res.json({ok:true});});
 const adminTimer=setInterval(()=>{for(const [k,v] of adminSessions)if(v<Date.now())adminSessions.delete(k);},60000);adminTimer.unref();
 
