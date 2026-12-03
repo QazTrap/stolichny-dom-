@@ -378,7 +378,6 @@ body.is-processing label[for="fileInput"]{pointer-events:none;opacity:.6}
 <div class="layout">
  <aside>
   <div class="navlabel">ФИЛЬТРЫ ВЫПИСКИ</div>
-  <div class="sidebar-scroll-content">
   <div class="sidebar-tools">
    <div class="filters" role="group" aria-label="Направление операции">
      <button class="chip active" data-direction="all"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ic-list"></use></svg><span class="chip-label">Все операции <span class="chip-count">(<span id="directionAllChip">0</span>)</span></span></button>
@@ -401,12 +400,9 @@ body.is-processing label[for="fileInput"]{pointer-events:none;opacity:.6}
    <small id="stoldomAiStatus" role="status" hidden></small>
    <div hidden style="display:none!important"><button class="btn ai-sidebar-act" id="openReconciliation" type="button">Создать акт сверки</button></div>
   </section>
-  <div class="company"><strong>Данные компании</strong><span class="muted">После загрузки выписки — над таблицей операций</span></div>
-  </div>
-  <div class="sidebar-persistent-footer">
   <button type="button" id="cheatOpen" class="btn outline" style="width:100%;white-space:normal;justify-content:flex-start;margin:8px 0" aria-haspopup="dialog"><svg class="ui-icon" aria-hidden="true" style="color:#E5A900;stroke:#E5A900"><use href="#ic-folder"></use></svg> Шпаргалки бухгалтера</button>
   <div class="support stoldom-support-text"><span>Поддержка</span><a href="mailto:support@stoldom.site">support@stoldom.site</a></div>
-  </div>
+  <div class="company"><strong>Данные компании</strong><span class="muted">После загрузки выписки — над таблицей операций</span></div>
  </aside>
  <main>
   <div class="heading">
@@ -932,15 +928,6 @@ window.addEventListener("pageshow",()=>{if(document.activeElement!==field){field
  #statementPrintDocument tr{break-inside:avoid}
  #statementPrintDocument th,#statementPrintDocument td{position:static!important;white-space:pre-wrap!important;overflow-wrap:anywhere;vertical-align:top;border:1px solid #cbd5e1;padding:3pt!important;color:#17233a}
  #statementPrintDocument th{background:#e7edf5!important}
-}
-</style>
-<style id="stoldom-sticky-sidebar">
-.sidebar-scroll-content,.sidebar-persistent-footer{display:flex;flex-direction:column;gap:7px;min-width:0}
-@media(min-width:721px){
-.layout>aside{position:sticky;top:60px;align-self:start;box-sizing:border-box;height:calc(100vh - 60px);height:calc(100dvh - 60px);min-height:0;overflow:hidden;padding-bottom:12px}
-.layout>aside .sidebar-scroll-content{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior-y:contain;scrollbar-width:thin;padding:0 2px 5px}
-.layout>aside .sidebar-persistent-footer{flex:0 0 auto;margin-top:auto}
-.layout>aside .sidebar-scroll-content .company{margin-top:auto}
 }
 </style>
 </body></html>
