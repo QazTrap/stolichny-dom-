@@ -572,7 +572,7 @@ body.is-processing label[for="fileInput"]{pointer-events:none;opacity:.6}
 <script src="/kgd-brand.js?v=1" defer></script>
 <script src="/kgd-export.js?v=20261127-labels-stats-page" defer></script>
 <script src="/stoldom-exchange.js?v=1" defer></script>
-<script src="/app.js?v=operation-search-20261202-2" defer></script>
+<script src="/app.js?v=comment-selection-20261203" defer></script>
 <script src="/reconciliation.js?v=20261125-act-draft-2" defer></script>
 <script>
 document.querySelectorAll('.ai-sidebar [data-ai-prompt]').forEach(function(button){
@@ -710,21 +710,7 @@ function renderLibrary(){
 $("refSearch").addEventListener("input",()=>{$("refReader").hidden=true;current=null;renderLibrary();});
 $("refBack").onclick=()=>{folder=null;$("refReader").hidden=true;current=null;renderLibrary();};
 async function load(){const id=++seq;$("refStatus").textContent="Проверяем версии…";try{const response=await fetch("/cheat-library.json",{cache:"no-store"});if(!response.ok)throw Error();const next=await response.json();if(id!==seq)return;if(!Array.isArray(next.docs))throw Error();library=next;current=null;folder=null;$("refReader").hidden=true;renderLibrary();$("refStatus").textContent="Версия "+library.version+" · "+library.date;}catch{$("refStatus").textContent="Не удалось проверить обновление. Повторите попытку.";}}
-function html(){return "<!doctype html><html lang='ru'><meta charset='utf-8'><title>STOLDOM</title><body style='font:16px Arial,sans-serif;padding:24px;color:#24354a'>"+build(current).outerHTML+"<style>
-@keyframes stoldomSearchAutofill { from { opacity: 1; } to { opacity: 1; } }
-#search:-webkit-autofill { animation-name: stoldomSearchAutofill; animation-duration: .01s; }
-</style>
-<script>
-(()=>{const field=document.getElementById("search");if(!field)return;
-let typed="";
-field.addEventListener("focus",()=>{field.value=typed;field.readOnly=false;});
-field.addEventListener("input",()=>{if(document.activeElement===field&&!field.matches(":-webkit-autofill"))typed=field.value;});
-field.addEventListener("blur",()=>{typed=field.value;field.readOnly=true;});
-field.addEventListener("animationstart",e=>{if(e.animationName==="stoldomSearchAutofill")field.value=typed;});
-window.addEventListener("pageshow",()=>{if(document.activeElement!==field){field.readOnly=true;field.value=typed;}});
-})();
-</script>
-</body></html>";}
+function html(){return "<!doctype html><html lang='ru'><meta charset='utf-8'><title>STOLDOM</title><body style='font:16px Arial,sans-serif;padding:24px;color:#24354a'>"+build(current).outerHTML+"</body></html>";}
 $("cheatOpen").addEventListener("click",()=>{if(!library)load();});$("refRefresh").onclick=load;$("refClose").onclick=()=>{$("refReader").hidden=true;current=null;};
 $("refDownload").onclick=()=>{if(!current)return;const u=URL.createObjectURL(new Blob([html()],{type:"text/html;charset=utf-8"}));const a=node("a");a.href=u;a.download=current.title+".html";document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000);};
 $("refExcel").onclick=()=>{if(!current)return;if(!window.XLSX){$("refStatus").textContent="Excel-модуль недоступен.";return;}const wb=XLSX.utils.book_new();const ws=XLSX.utils.aoa_to_sheet([["STOLDOM.SITE",current.title],["Версия",library.version],["Дата",library.date],["Примечание",current.note],[],current.columns,...current.rows,[],...current.sources]);XLSX.utils.book_append_sheet(wb,ws,"Справочник");XLSX.writeFile(wb,current.title+".xlsx");};
@@ -890,4 +876,18 @@ $('stJournalClose').onclick=()=>dialog.close();$('stJournalSearch').oninput=rend
 .stoldom-ai-panel .ai-compose-tools button:focus-visible{outline:2px solid #3478d4;outline-offset:2px;border-radius:7px}
 @media(max-width:720px){.bottomactions{align-items:stretch}.bottomactions .btn.in-development{justify-content:center;gap:6px}}
 </style>
+<style>
+@keyframes stoldomSearchAutofill { from { opacity: 1; } to { opacity: 1; } }
+#search:-webkit-autofill { animation-name: stoldomSearchAutofill; animation-duration: .01s; }
+</style>
+<script>
+(()=>{const field=document.getElementById("search");if(!field)return;
+let typed="";
+field.addEventListener("focus",()=>{field.value=typed;field.readOnly=false;});
+field.addEventListener("input",()=>{if(document.activeElement===field&&!field.matches(":-webkit-autofill"))typed=field.value;});
+field.addEventListener("blur",()=>{typed=field.value;field.readOnly=true;});
+field.addEventListener("animationstart",e=>{if(e.animationName==="stoldomSearchAutofill")field.value=typed;});
+window.addEventListener("pageshow",()=>{if(document.activeElement!==field){field.readOnly=true;field.value=typed;}});
+})();
+</script>
 </body></html>
