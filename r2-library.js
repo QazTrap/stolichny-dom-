@@ -14,7 +14,7 @@ function config(){
  if(!/^[a-f0-9]{32}$/i.test(account||"")||!access||!secret||! /^[a-z0-9][a-z0-9-]{1,62}$/.test(bucket||""))throw Object.assign(Error("R2 не настроено"),{status:503});
  return {account,access,secret,bucket};
 }
-async function s3(method,key,query={},body=Buffer.alloc(0),extra={}){
+async function s3(method,key,query={},body=Buffer.alloc(0),extra={},timeout=120000){
  const {account,access,secret,bucket}=config(),host=account+".r2.cloudflarestorage.com";
  const uri="/"+enc(bucket)+"/"+key.split("/").map(enc).join("/");
  const qs=Object.entries(query).map(([k,v])=>[enc(k),enc(String(v))]).sort((a,b)=>a[0]<b[0]?-1:a[0]>b[0]?1:a[1]<b[1]?-1:a[1]>b[1]?1:0).map(x=>x.join("=")).join("&");
@@ -24,7 +24,7 @@ async function s3(method,key,query={},body=Buffer.alloc(0),extra={}){
  const request=[method,uri,qs,canonical,signed,headers["x-amz-content-sha256"]].join("\n");
  const signing=hmac(hmac(hmac(hmac("AWS4"+secret,day),"auto"),"s3"),"aws4_request");
  headers.authorization="AWS4-HMAC-SHA256 Credential="+access+"/"+scope+", SignedHeaders="+signed+", Signature="+hmac(signing,"AWS4-HMAC-SHA256\n"+date+"\n"+scope+"\n"+sha(request)).toString("hex");
- const response=await fetch("https://"+host+uri+(qs?"?"+qs:""),{method,headers,...(["PUT","POST"].includes(method)?{body}:{}),signal:AbortSignal.timeout(120000),redirect:"error"});
+ const response=await fetch("https://"+host+uri+(qs?"?"+qs:""),{method,headers,...(["PUT","POST"].includes(method)?{body}:{}),signal:AbortSignal.timeout(timeout),redirect:"error"});
  if(!response.ok&&response.status!==404){const xml=await response.text();const code=xml.match(/<Code>([A-Za-z0-9_]+)<\/Code>/)?.[1]||"Unknown";console.warn("R2 request failed",method,response.status,code);throw Object.assign(Error("R2 HTTP "+response.status+" ("+code+")"),{status:502});}return response;
 }
 async function load(){const r=await s3("GET",INDEX);if(r.status===404)return {files:[],pending:[]};const d=await r.json();if(!Array.isArray(d.files)||!Array.isArray(d.pending))throw Error("Индекс библиотеки повреждён");return d;}
@@ -50,4 +50,12 @@ module.exports=function(app,auth){
  route("post","/rename",express.json({limit:"1mb"}),wrap(async(req,res)=>{const changes=req.body?.changes;if(!Array.isArray(changes)||!changes.length)bad("Нет изменений");await locked(async()=>{const d=await load(),map=new Map();for(const x of changes){if(!validPath(x.path))bad("Некорректное имя");const f=record(d,x.id);if(f.name.split(".").pop().toLowerCase()!==x.path.split(".").pop().toLowerCase())bad("Нельзя менять расширение");map.set(x.id,x.path);}const paths=new Set(d.pending.map(x=>x.relativePath));for(const f of d.files){const p=map.get(f.id)||f.relativePath;if(paths.has(p))bad("Такое имя уже существует",409);paths.add(p);if(map.has(f.id)){f.relativePath=p;f.name=p.split("/").pop();}}await save(d);});res.json({ok:true});}));
  route("post","/delete",express.json({limit:"1mb"}),wrap(async(req,res)=>{const ids=req.body?.ids;if(!Array.isArray(ids)||!ids.length)bad("Нет файлов");await locked(async()=>{const d=await load();for(const id of new Set(ids)){const f=record(d,id);const r=await s3("DELETE",key(f.id));await r.body?.cancel();d.files=d.files.filter(x=>x.id!==id);await save(d);}});res.json({ok:true});}));
  route("get","/:id/content",wrap(async(req,res)=>{const f=record(await load(),req.params.id),r=await s3("GET",key(f.id));if(!r.ok)bad("Файл не найден",404);res.set({"Content-Type":"application/octet-stream","Content-Length":String(f.size),"Content-Disposition":"attachment; filename*=UTF-8''"+enc(f.name),"X-Content-Type-Options":"nosniff"});await pipeline(Readable.fromWeb(r.body),res);}));
+};
+
+/* Private session metadata; never exposed by the library listing. */
+function sessionObject(id){if(!/^[a-f0-9]{64}$/.test(id))throw Error("Invalid session id");return "stoldom-auth-v1/"+id+".json";}
+module.exports.sessions={
+ async get(id){const r=await s3("GET",sessionObject(id),{},Buffer.alloc(0),{},10000);if(r.status===404){await r.body?.cancel();return null;}return r.json();},
+ async put(id,data){const r=await s3("PUT",sessionObject(id),{},Buffer.from(JSON.stringify(data)),{"content-type":"application/json"},10000);if(!r.ok)throw Error("Session write failed");await r.body?.cancel();},
+ async remove(id){const r=await s3("DELETE",sessionObject(id),{},Buffer.alloc(0),{},10000);await r.body?.cancel();if(!r.ok&&r.status!==404)throw Error("Session delete failed");}
 };
