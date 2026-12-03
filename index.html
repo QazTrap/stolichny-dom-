@@ -1294,7 +1294,11 @@ function parseRequisites(text){
   const names=[];for(let i=0;i<lines.length;i++){const l=lines[i];if(!legal.test(l)||bankLine(l)||/(?:БИН|ИИН)\s*[:：]/i.test(l))continue;let n=l;if((n.match(/«/g)||[]).length>(n.match(/»/g)||[]).length&&lines[i+1]&&/»/.test(lines[i+1]))n+=" "+lines[++i];names.push(n)}
   unique("Name",names);
  }
- if(!result.Kbe&&!conflicts.includes("Kbe")&&lines.some(l=>/^КОД\s*[:：]?\s*\d{2}$/i.test(l)))warnings.push("В документе есть поле «КОД». Уточните, является ли оно КБе.");
+ if(!result.Kbe&&!conflicts.includes("Kbe")){
+  const codes=lines.map(l=>l.match(/^КОД\s*[:：–-]?\s*([12][1-9])\s*$/i)?.[1]).filter(Boolean);
+  if(codes.length&&result.Account&&result.Bic){unique("Kbe",codes);if(result.Kbe)warnings.push("КБе распознан из поля «КОД». Проверьте значение.")}
+  else if(codes.length)warnings.push("В документе есть поле «КОД». Уточните, является ли оно КБе.");
+ }
  if(/(?:Р[\\/]С|сч[её]т)\s*[:：]?\s*(?:EUR|USD|RUB)\b/i.test(clean))warnings.push("Обнаружен валютный счёт. Он не подставлен вместо ИИК KZ.");
  return {result,conflicts,warnings};
 }
