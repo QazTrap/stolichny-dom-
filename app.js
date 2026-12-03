@@ -1105,7 +1105,7 @@
     });
     draw();search.focus({preventScroll:true});
   }
-  const choiceSelector="select:not([multiple]),input.cell-field[list]";
+  const choiceSelector="select:not([multiple]):not(#invDialog select),input.cell-field[list]";
   document.addEventListener("pointerdown",event=>{
     if(openMenu&&!openMenu.popup.contains(event.target)&&event.target!==openMenu.anchor)closeChoice();
     if(event.button!==0)return;
