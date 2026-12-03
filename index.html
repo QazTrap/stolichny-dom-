@@ -1161,7 +1161,9 @@ function knownCompanies(saved,hist,current){
  if(validBin(textValue(current.SellerBin))&&current.Seller){const bin=current.SellerBin,account=compactAccount(current.Account),same=entries[bin+"|"+account]||{};add({...same,...current},"Текущая выписка");}
  return entries;
 }
-let supplierRoster=[],supplierState="loading",supplierRevision=0;
+let supplierRoster=[],supplierState="loading",supplierRevision=0,supplierCloudState="loading",supplierCloudProfiles={};
+function supplierToken(){try{return localStorage.getItem("stoldomAdminSession")||sessionStorage.getItem("stoldomAdminSession")||""}catch{return ""}}
+const supplierProfileApi="https://stoldom-api-production.up.railway.app/api/admin/invoice-supplier-profiles";
 function normalizedSupplier(v){return textValue(v).normalize("NFKC").toLocaleLowerCase("ru").replace(/ё/g,"е").replace(/[^а-яa-z0-9]/g,"")}
 function matchSupplier(roster,candidates,binding){
  const allowed=new Set([roster.name,...(Array.isArray(roster.aliases)?roster.aliases:[])].map(normalizedSupplier));
@@ -1178,18 +1180,18 @@ function matchSupplier(roster,candidates,binding){
  return result;
 }
 function options(){
- const el=$("invCompanyList"),prior=el.value,bindings=load("supplierBindings",{}),all=knownCompanies(load("companies",{}),historyCompanies,statementSeller());
+ const el=$("invCompanyList"),prior=el.value,bindings=load("supplierBindings",{}),localProfiles=load("supplierProfiles",{}),all=knownCompanies(load("companies",{}),historyCompanies,statementSeller());
  companyChoices={};el.replaceChildren(new Option("Выбрать предприятие",""));
- for(const entry of supplierRoster){companyChoices[entry.id]=matchSupplier(entry,all,bindings[entry.id]);el.append(new Option(entry.name,entry.id))}
+ for(const entry of supplierRoster){const stored=supplierCloudProfiles[entry.id]||localProfiles[entry.id],binding=stored?{bin:stored.SellerBin,account:stored.Account}:bindings[entry.id];const matched=matchSupplier(entry,all,binding);companyChoices[entry.id]=stored?mergeSupplierProfile(stored,matched):matched;el.append(new Option(entry.name,entry.id))}
  const bin=val("SellerBin"),name=normalizedSupplier(val("Seller"));
  const matching=supplierRoster.filter(e=>(bin&&companyChoices[e.id]?.SellerBin===bin)||(name&&[e.name,...(e.aliases||[])].map(normalizedSupplier).includes(name)));
  el.value=Object.hasOwn(companyChoices,prior)?prior:matching.length===1?matching[0].id:"";
  el.disabled=supplierState!=="ready";syncLookups();
- $("invCompanyHint").textContent=supplierState==="ready"?"Доступно предприятий: "+supplierRoster.length+". Недостающие реквизиты заполните и сохраните.":supplierState==="auth"?"Сессия отсутствует или завершилась.":supplierState==="error"?"Не удалось загрузить список поставщиков.":"Загрузка списка предприятий…";
+ $("invCompanyHint").textContent=supplierState==="ready"?"Предприятий: "+supplierRoster.length+" · "+Object.values(companyChoices).filter(d=>d.SellerBin&&d.Account&&d.Bank&&d.Bic).length+" с банковскими реквизитами."+(supplierCloudState==="ready"?" Общая память подключена.":supplierCloudState==="off"?" Реквизиты пока хранятся на этом устройстве.":""):supplierState==="auth"?"Сессия отсутствует или завершилась.":supplierState==="error"?"Не удалось загрузить список поставщиков.":"Загрузка списка предприятий…";
  if(supplierState==="auth"||supplierState==="error"){const button=document.createElement("button");button.type="button";button.className="btn outline";button.style.cssText="margin-left:6px;padding:4px 9px;font-size:12px";button.textContent=supplierState==="auth"?"Войти":"Повторить";button.onclick=()=>{if(supplierState==="auth"){dlg.close();window.stoldomReturnToInvoice=true;$("edsLoginOpen").click()}else refreshSupplierRoster($("invCompanyList").value)};$("invCompanyHint").append(button)}
 }
 async function refreshSupplierRoster(preferred){
- const rev=++supplierRevision;supplierRoster=[];supplierState="loading";options();
+ const rev=++supplierRevision;supplierRoster=[];supplierCloudProfiles={};supplierCloudState="loading";supplierState="loading";options();
  let token="";try{token=localStorage.getItem("stoldomAdminSession")||sessionStorage.getItem("stoldomAdminSession")||""}catch{}
  if(!token){supplierState="auth";options();return;}
  try{
@@ -1200,26 +1202,60 @@ async function refreshSupplierRoster(preferred){
  const d=await r.json();if(rev!==supplierRevision)return;
  if(!Array.isArray(d.suppliers)||!d.suppliers.length)throw Error("supplier list");
  supplierRoster=d.suppliers;supplierState="ready";options();
- if(preferred&&Object.hasOwn(companyChoices,preferred))$("invCompanyList").value=preferred;syncLookups();
+ if(preferred&&Object.hasOwn(companyChoices,preferred))$("invCompanyList").value=preferred;syncLookups();fillMissingSupplier();refreshSupplierProfiles(token,rev);
  }catch{if(rev===supplierRevision){supplierState="error";options();}}
 }
 function refreshHistoryCompanies(){
  try{const req=indexedDB.open("stoldom-accounting-history",1);
  req.onupgradeneeded=()=>{if(!req.result.objectStoreNames.contains("companies"))req.result.createObjectStore("companies",{keyPath:"bin"})};
- req.onsuccess=()=>{const db=req.result;if(!db.objectStoreNames.contains("companies")){db.close();return}const q=db.transaction("companies").objectStore("companies").getAll();q.onerror=()=>db.close();q.onsuccess=()=>{db.close();const next={};for(const record of q.result){const org=record.data?.organization||{},bin=textValue(record.bin||org.bin),name=textValue(org.name);if(!validBin(bin)||!name)continue;const base={Seller:name,SellerBin:bin};const accs=Array.isArray(record.data?.bank_accounts)?record.data.bank_accounts:[];const available=accs.filter(a=>/^KZ[A-Z0-9]{18}$/.test(compactAccount(a.number)));if(!available.length)next[bin+"|"]=base;else for(const a of available){const account=compactAccount(a.number);next[bin+"|"+account]={...base,Account:account,Bank:textValue(a.bank_name)||textValue(a.bank?.name)||textValue(a.bank),Bic:textValue(a.bic)||textValue(a.bik)||textValue(a.bank?.bic)||textValue(a.bank?.bik)};}}historyCompanies=next;if(dlg.open)options();};};
+ req.onsuccess=()=>{const db=req.result;if(!db.objectStoreNames.contains("companies")){db.close();return}const q=db.transaction("companies").objectStore("companies").getAll();q.onerror=()=>db.close();q.onsuccess=()=>{db.close();const next={};for(const record of q.result){const org=record.data?.organization||{},bin=textValue(record.bin||org.bin),name=textValue(org.name);if(!validBin(bin)||!name)continue;const base={Seller:name,SellerBin:bin,SellerAddress:textValue(org.legal_address)||textValue(org.address),Signer:textValue(org.director?.name)||textValue(org.manager?.name)||textValue(org.director)||textValue(org.signer),Kbe:textValue(org.kbe)};const accs=Array.isArray(record.data?.bank_accounts)?record.data.bank_accounts:[];const available=accs.filter(a=>/^KZ[A-Z0-9]{18}$/.test(compactAccount(a.number)));if(!available.length)next[bin+"|"]=base;else for(const a of available){const account=compactAccount(a.number);next[bin+"|"+account]={...base,Account:account,Bank:textValue(a.bank_name)||textValue(a.bank?.name)||textValue(a.bank),Bic:textValue(a.bic)||textValue(a.bik)||textValue(a.bank?.bic)||textValue(a.bank?.bik),Kbe:textValue(a.kbe)||base.Kbe};}}historyCompanies=next;if(dlg.open){options();fillMissingSupplier();}};};
  }catch{}
 }
-function saveCompany(){
- const id=val("SellerBin"),selected=$("invCompanyList").value;
- if(!Object.hasOwn(companyChoices,selected))throw Error("Сначала выберите поставщика из списка.");
- if(!validBin(id)||!val("Seller"))throw Error("Укажите наименование и 12 цифр ИИН/БИН поставщика.");
- const old=load("supplierBindings",{}),existing=old[selected];
- if(existing?.bin&&existing.bin!==id&&!confirm("Изменить привязанный ИИН/БИН этого предприятия?"))throw Error("Реквизиты не изменены.");
- if(Object.entries(old).some(([k,v])=>k!==selected&&v.bin===id))throw Error("Этот ИИН/БИН уже привязан к другому предприятию. Проверьте выбор.");
- const c=load("companies",{}),data=Object.fromEntries(sellerKeys.map(k=>[k,val(k)])),account=compactAccount(data.Account),key=id+"|"+account;
- if(c[id]&&compactAccount(c[id].Account)===account)delete c[id];c[key]=data;store("companies",c);old[selected]={bin:id,account};store("supplierBindings",old);options();$("invCompanyList").value=selected;
+function mergeSupplierProfile(stored,matched){
+ const result={...stored};
+ if(stored.SellerBin&&stored.SellerBin===matched.SellerBin){
+  for(const k of ["Seller","SellerAddress","Signer","Kbe"])if(!result[k]&&matched[k])result[k]=matched[k];
+  if(!stored.Account||compactAccount(stored.Account)===compactAccount(matched.Account)){
+   for(const k of ["Account","Bank","Bic"])if(!result[k]&&matched[k])result[k]=matched[k];
+  }
+ }
+ return result;
 }
-function fillCompany(id){const d=companyChoices[id];if(!d)return;active=null;set("Knp","");$("invKnpSearch").value="";knpConfirmedSignature="";set("Number","");for(const k of sellerKeys)set(k,d[k]||"");calc();$("invCompanyList").value=id;if(!d.SellerBin)say("Укажите официальный ИИН/БИН и реквизиты поставщика, затем сохраните.");else if(!d.Account)say("Укажите нужный расчётный счёт и банковские реквизиты.");else say("");}
+function fillMissingSupplier(){
+ const id=$("invCompanyList").value,d=companyChoices[id];if(!d||!d.SellerBin||active)return;
+ const bin=val("SellerBin"),account=compactAccount(val("Account"));
+ if(bin&&bin!==d.SellerBin)return;
+ if(!bin&&val("Seller")&&normalizedSupplier(val("Seller"))!==normalizedSupplier(d.Seller)&&!supplierRoster.some(e=>e.id===id&&[e.name,...(e.aliases||[])].map(normalizedSupplier).includes(normalizedSupplier(val("Seller")))))return;
+ let changed=false;
+ for(const k of sellerKeys){if(val(k)||!d[k])continue;if(["Account","Bank","Bic"].includes(k)&&account&&account!==compactAccount(d.Account))continue;set(k,d[k]);changed=true}
+ if(changed)calc();
+}
+async function refreshSupplierProfiles(token,rev){
+ try{const r=await fetch(supplierProfileApi,{headers:{Authorization:"Bearer "+token},cache:"no-store",signal:AbortSignal.timeout(18000)});if(rev!==supplierRevision)return;if(r.status===401){window.dispatchEvent(new CustomEvent("stoldom:auth-expired",{detail:token}));return}if(!r.ok)throw Error("storage");
+ const d=await r.json();if(rev!==supplierRevision)return;supplierCloudState=d.enabled?"ready":"off";supplierCloudProfiles=d.enabled&&d.profiles&&typeof d.profiles==="object"?d.profiles:{};options();fillMissingSupplier();
+ }catch{if(rev===supplierRevision){supplierCloudState="error";options();}}
+}
+async function saveCompany(){
+ const id=val("SellerBin"),selected=$("invCompanyList").value;
+ if(supplierState!=="ready"||!Object.hasOwn(companyChoices,selected))throw Error("Сначала выберите поставщика из списка.");
+ if(!validBin(id)||!val("Seller"))throw Error("Укажите наименование и 12 цифр ИИН/БИН поставщика.");
+ const profiles=load("supplierProfiles",{}),old=load("supplierBindings",{}),existing=supplierCloudProfiles[selected]||profiles[selected]||companyChoices[selected],previousBin=existing?.SellerBin||old[selected]?.bin||"";
+ if(previousBin&&previousBin!==id&&!confirm("Изменить привязанный ИИН/БИН этого предприятия?"))throw Error("Реквизиты не изменены.");
+ if(Object.entries({...profiles,...supplierCloudProfiles}).some(([k,v])=>k!==selected&&v.SellerBin===id)||Object.entries(old).some(([k,v])=>k!==selected&&v.bin===id))throw Error("Этот ИИН/БИН уже привязан к другому предприятию. Проверьте выбор.");
+ const c=load("companies",{}),d=Object.fromEntries(sellerKeys.map(k=>[k,val(k)])),account=compactAccount(d.Account);
+ if(account&&!/^KZ[A-Z0-9]{18}$/.test(account))throw Error("Проверьте ИИК поставщика.");if(d.Bic&&!/^[A-Z0-9]{8}(?:[A-Z0-9]{3})?$/.test(d.Bic.toUpperCase()))throw Error("Проверьте БИК.");if(d.Kbe&&!/^\d{2}$/.test(d.Kbe))throw Error("КБе должен состоять из двух цифр.");
+ d.Account=account;d.Bic=d.Bic.toUpperCase();const key=id+"|"+account;
+ if(supplierCloudState==="ready"){
+  const token=supplierToken(),r=await fetch(supplierProfileApi+"/"+encodeURIComponent(selected),{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+token},body:JSON.stringify({profile:d,previousBin}),signal:AbortSignal.timeout(25000)});
+  if(r.status===401){window.dispatchEvent(new CustomEvent("stoldom:auth-expired",{detail:token}));throw Error("Войдите в кабинет повторно.");}
+  const response=await r.json();if(!r.ok||!response.ok)throw Error(response.error||"Не удалось сохранить общую карточку.");
+  supplierCloudProfiles[selected]=response.profile;
+ }
+ if(c[id]&&compactAccount(c[id].Account)===account)delete c[id];c[key]=d;store("companies",c);old[selected]={bin:id,account};store("supplierBindings",old);profiles[selected]=d;store("supplierProfiles",profiles);
+ const current=$("invCompanyList").value;options();if(current&&Object.hasOwn(companyChoices,current))$("invCompanyList").value=current;syncLookups();
+ return supplierCloudState==="ready"?"Реквизиты сохранены в общей памяти.":"Реквизиты сохранены на этом устройстве.";
+}
+function fillCompany(id){const d=companyChoices[id];if(!d)return;active=null;set("Knp","");$("invKnpSearch").value="";knpConfirmedSignature="";set("Number","");for(const k of sellerKeys)set(k,d[k]||"");calc();$("invCompanyList").value=id;if(!d.SellerBin)say("Загрузите реквизиты поставщика один раз и сохраните.");else if(!d.Account||!d.Bank||!d.Bic)say("Дополните недостающие банковские реквизиты и сохраните.");else say("");}
 const buyerKeys=["Buyer","BuyerBin","BuyerAddress","BuyerAccount","BuyerBank","BuyerBic","BuyerKbe"];
 function buyerDirectory(journal,remembered){
  const result={};
@@ -1514,6 +1550,6 @@ async function invoiceOutput(kind){
  finally{invoiceExportBusy=false;buttons.forEach(b=>b.disabled=false)}
 }
 function run(fn){try{fn()}catch(e){say(e.message||"Не удалось выполнить действие.")}}
-initLookups();initKnp();window.addEventListener("stoldom:auth-changed",()=>{if(dlg.open)refreshSupplierRoster($("invCompanyList").value)});$("invOpen").onclick=()=>{const preferred=$("invCompanyList").value;if(!items.children.length)fresh(false);catalog();journal();dlg.showModal();syncLookups();refreshSupplierRoster(preferred);refreshHistoryCompanies()};$("invClose").onclick=()=>dlg.close();dlg.addEventListener("close",()=>{hideLookup("supplier");hideLookup("buyer");hideKnp();$("invKgdKey").value="";for(const target of ["seller","buyer"]){importRevisions[target]++;$(importPrefix(target)+"Parse").disabled=false;}});dlg.addEventListener("input",e=>{if(e.target.matches("input,select,textarea")&&!["invKgdKey","invCompanyList","invSupplierSearch","invBuyerSearch","invKnpSearch"].includes(e.target.id)&&!e.target.closest(".iv-import")){calc();if(e.target.id==="invBuyer"||e.target.id==="invBuyerBin")syncLookups()}});$("invCompanyList").onchange=()=>{resetImport("seller");fillCompany(val("CompanyList"))};$("invSaveCompany").onclick=()=>run(()=>{saveCompany();say("Реквизиты сохранены в браузере.")});$("invAdd").onclick=()=>{row();calc()};$("invNew").onclick=()=>fresh(true);for(const target of ["seller","buyer"]){const p=importPrefix(target);$(p+"Parse").onclick=()=>fillPasted(target);$(p+"Pdf").onchange=()=>{if($(p+"Pdf").files.length)$(p+"Text").value="";};}$("invKgd").onclick=()=>lookup();$("invKgdLogin").onclick=()=>lookup(true);$("invPdf").onclick=()=>invoiceOutput("pdf");$("invPrintButton").onclick=()=>invoiceOutput("print");$("invWhatsapp").onclick=()=>invoiceOutput("whatsapp");
+initLookups();initKnp();window.addEventListener("stoldom:auth-changed",()=>{if(dlg.open)refreshSupplierRoster($("invCompanyList").value)});$("invOpen").onclick=()=>{const preferred=$("invCompanyList").value;if(!items.children.length)fresh(false);catalog();journal();dlg.showModal();syncLookups();refreshSupplierRoster(preferred);refreshHistoryCompanies()};$("invClose").onclick=()=>dlg.close();dlg.addEventListener("close",()=>{hideLookup("supplier");hideLookup("buyer");hideKnp();$("invKgdKey").value="";for(const target of ["seller","buyer"]){importRevisions[target]++;$(importPrefix(target)+"Parse").disabled=false;}});dlg.addEventListener("input",e=>{if(e.target.matches("input,select,textarea")&&!["invKgdKey","invCompanyList","invSupplierSearch","invBuyerSearch","invKnpSearch"].includes(e.target.id)&&!e.target.closest(".iv-import")){calc();if(e.target.id==="invBuyer"||e.target.id==="invBuyerBin")syncLookups()}});$("invCompanyList").onchange=()=>{resetImport("seller");fillCompany(val("CompanyList"))};$("invSaveCompany").onclick=async()=>{const btn=$("invSaveCompany");btn.disabled=true;try{say(await saveCompany())}catch(e){say(e.message||"Не удалось сохранить реквизиты.")}finally{btn.disabled=false}};$("invAdd").onclick=()=>{row();calc()};$("invNew").onclick=()=>fresh(true);for(const target of ["seller","buyer"]){const p=importPrefix(target);$(p+"Parse").onclick=()=>fillPasted(target);$(p+"Pdf").onchange=()=>{if($(p+"Pdf").files.length)$(p+"Text").value="";};}$("invKgd").onclick=()=>lookup();$("invKgdLogin").onclick=()=>lookup(true);$("invPdf").onclick=()=>invoiceOutput("pdf");$("invPrintButton").onclick=()=>invoiceOutput("print");$("invWhatsapp").onclick=()=>invoiceOutput("whatsapp");
 })();</script>
 </body></html>
