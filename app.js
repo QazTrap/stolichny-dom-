@@ -161,7 +161,7 @@
     const tokens=normalize(prompt).split(" ").filter(t=>t&&!stop.test(t));
     const score=(value)=>{const words=normalize(value).split(" ");return tokens.reduce((n,t)=>n+(words.some(w=>w===t||(t.length>=4&&w.startsWith(t.slice(0,Math.max(3,t.length-2)))))?1:0),0);};
     const results=[];let unavailable=0;
-    try{for(const f of await window.stoldomLocalFiles.list()){const path=f.relativePath||f.name,n=score(path);if(n||!tokens.length)results.push({label:f.name,path,score:n,open:()=>window.stoldomLocalFiles.open(f)});}}catch{unavailable++;}
+    try{for(const f of await window.stoldomLocalFiles.list()){const path=f.relativePath||f.name;let n=score(path);if(tokens.length&&window.stoldomLocalFiles.text){try{n=Math.max(n,score(await window.stoldomLocalFiles.text(f)));}catch{unavailable++;}}if(n||!tokens.length)results.push({label:f.name,path,score:n,open:()=>window.stoldomLocalFiles.open(f)});}}catch{unavailable++;}
     try{const response=await fetch("/cheat-library.json");if(!response.ok)throw Error();const data=await response.json();for(const d of data.docs||[]){const n=score([d.title,d.note,...(d.rows||[]).flat()].join(" "));if(n||!tokens.length)results.push({label:d.title,path:"Справочники STOLDOM",score:n,open:()=>window.stoldomOpenReference(d.title)});}}catch{unavailable++;}
     results.sort((a,b)=>b.score-a.score||a.label.localeCompare(b.label,"ru"));
     aiStatus.textContent=results.length?"Найдено: "+results.length+" · локальный поиск":"Ничего не найдено. Попробуйте другие слова или название файла.";
