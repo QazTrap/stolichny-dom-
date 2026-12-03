@@ -81,11 +81,12 @@
     put("%PDF-1.4\n");
     obj(1,["<< /Type /Catalog /Pages 2 0 R >>"]);
     obj(2,["<< /Type /Pages /Count "+pages.length+" /Kids ["+pages.map((_,i)=>(3+i*3)+" 0 R").join(" ")+"] >>"]);
+    const pageW=width>height?841.89:595.28,pageH=width>height?595.28:841.89;
     pages.forEach((jpeg,i)=>{
       const p=3+i*3,img=p+1,c=p+2;
-      obj(p,["<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /XObject << /Im0 "+img+" 0 R >> >> /Contents "+c+" 0 R >>"]);
+      obj(p,["<< /Type /Page /Parent 2 0 R /MediaBox [0 0 "+pageW+" "+pageH+"] /Resources << /XObject << /Im0 "+img+" 0 R >> >> /Contents "+c+" 0 R >>"]);
       obj(img,["<< /Type /XObject /Subtype /Image /Width "+width+" /Height "+height+" /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length "+jpeg.length+" >>\nstream\n",jpeg,"\nendstream"]);
-      const stream="q\n595.28 0 0 841.89 0 0 cm\n/Im0 Do\nQ\n";
+      const stream="q\n"+pageW+" 0 0 "+pageH+" 0 0 cm\n/Im0 Do\nQ\n";
       obj(c,["<< /Length "+enc.encode(stream).length+" >>\nstream\n"+stream+"endstream"]);
     });
     const xref=offset;
