@@ -573,7 +573,7 @@ body.is-processing label[for="fileInput"]{pointer-events:none;opacity:.6}
 <script src="/kgd-export.js?v=20261127-labels-stats-page" defer></script>
 <script src="/stoldom-exchange.js?v=1" defer></script>
 <script src="/statement-export.js?v=1" defer></script>
-<script src="/app.js?v=statement-export-20261203" defer></script>
+<script src="/app.js?v=library-document-reader-20261203" defer></script>
 <script src="/reconciliation.js?v=20261125-act-draft-2" defer></script>
 <script>
 document.querySelectorAll('.ai-sidebar [data-ai-prompt]').forEach(function(button){
@@ -589,7 +589,7 @@ document.querySelectorAll('.ai-sidebar [data-ai-prompt]').forEach(function(butto
 <dialog id="cheatDesk" aria-labelledby="cheatTitle"><div class="recon-dialog-head"><div><h2 id="cheatTitle">Шпаргалки бухгалтера</h2><p>Личный рабочий стол</p></div><button id="cheatClose" type="button" aria-label="Закрыть"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
 <p class="muted">Файлы хранятся только в этом браузере. Не синхронизируются между устройствами; очистка данных сайта может удалить их.</p>
 <section id="referenceLibrary" style="margin:16px 0"><div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap"><h3>Справочники STOLDOM</h3><button id="refRefresh" class="btn outline" type="button">↻ Обновить справочники</button></div><p id="refStatus" class="muted" role="status"></p><div class="ref-search-field"><svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ic-search"></use></svg><input id="refSearch" type="search" placeholder="Поиск по справочникам" aria-label="Поиск по справочникам"></div><button id="refBack" type="button" hidden>‹ Все папки</button><div id="refList"></div><section id="refReader" hidden style="margin-top:16px;border:1px solid #d9e1eb;border-radius:12px;padding:16px"><div style="display:flex;justify-content:space-between;gap:8px"><strong>Просмотр справочника</strong><button class="btn outline" id="refClose" type="button">Закрыть</button></div><div id="refContent" style="overflow:auto"></div><div style="display:flex;gap:8px;flex-wrap:wrap"><button id="refDownload" class="btn outline" type="button">Скачать HTML</button><button id="refExcel" class="btn outline" type="button">Скачать Excel</button><button id="refPrint" class="btn outline" type="button">Печать / PDF</button></div></section></section><h3>Мои файлы</h3><div id="cheatDrop"><div style="position:relative;display:inline-block"><button id="cheatAdd" class="btn primary" type="button" aria-expanded="false" aria-controls="cheatAddMenu">+ Добавить</button><div id="cheatAddMenu" hidden style="position:absolute;top:calc(100% + 6px);left:50%;transform:translateX(-50%);z-index:5;background:white;border:1px solid #d9e1eb;border-radius:12px;padding:6px;min-width:170px;box-shadow:0 8px 24px #24354a26"><button id="cheatPickFiles" class="btn outline" type="button" style="width:100%;margin-bottom:4px">Файлы</button><button id="cheatPickFolder" class="btn outline" type="button" style="width:100%">Папку</button></div></div><input id="cheatFiles" type="file" multiple accept=".pdf,.xls,.xlsx,.xlsm,.csv,.doc,.docx,.txt,.png,.jpg,.jpeg,.webp,.gif" hidden><input id="cheatFolder" type="file" webkitdirectory multiple hidden><p>или перетащите сюда файлы и папки (PDF, Excel, Word и изображения)</p></div>
-<div id="cheatStatus" role="status" aria-live="polite"></div><div id="cheatGrid"></div></dialog>
+<div id="cheatStatus" role="status" aria-live="polite"></div><div id="cheatGrid"></div></dialog><dialog id="cheatFileReader" style="width:min(920px,94vw);max-height:85vh;padding:18px;border:1px solid #d9e1eb;border-radius:16px;background:white;color:#24354a"><div style="display:flex;align-items:center;justify-content:space-between;gap:10px"><strong id="cheatFileReaderTitle" style="overflow-wrap:anywhere"></strong><button id="cheatFileReaderClose" class="btn outline" type="button">Закрыть</button></div><div id="cheatFileReaderBody" style="overflow:auto;max-height:68vh;margin-top:12px"></div></dialog>
 <script>
 (function(){
  const $=id=>document.getElementById(id),desk=$("cheatDesk"),grid=$("cheatGrid"),status=$("cheatStatus"),input=$("cheatFiles"),drop=$("cheatDrop");
@@ -604,8 +604,56 @@ document.querySelectorAll('.ai-sidebar [data-ai-prompt]').forEach(function(butto
  const folders=new Map(),visible=[];
  for(const f of files){const path=f.relativePath||f.name;if(!path.startsWith(prefix))continue;const tail=path.slice(prefix.length),slash=tail.indexOf("/");if(slash<0)visible.push(f);else{const name=tail.slice(0,slash);folders.set(name,(folders.get(name)||0)+1);}}
  for(const [name,count] of folders){const card=document.createElement("article"),icon=document.createElement("div"),title=document.createElement("strong"),size=document.createElement("small");icon.className="cheatIcon";icon.textContent="📁";title.textContent=name;size.textContent="Файлов: "+count;card.append(icon,title,size,action("Открыть",()=>{folderPath=prefix+name;render();}));grid.append(card);}
- for(const f of visible){const card=document.createElement("article"),icon=document.createElement("div"),name=document.createElement("strong"),size=document.createElement("small"),actions=document.createElement("div");icon.className="cheatIcon";const ext=f.name.split(".").pop().toLowerCase(),img=/^(png|jpg|jpeg|webp|gif)$/.test(ext);icon.textContent=img?"🖼️":/^(xls|xlsx|xlsm|csv)$/.test(ext)?"📊":ext==="pdf"?"📕":"📄";name.textContent=f.name;size.textContent=Math.max(1,Math.round(f.blob.size/1024))+" КБ";actions.className="cheatActions";if((img&&/^image\/(png|jpeg|webp|gif)$/.test(f.blob.type))||(ext==="pdf"&&f.blob.type==="application/pdf"))actions.append(action("Открыть",()=>download(f,true)));actions.append(action("Скачать",()=>download(f,false)),action("Удалить",async()=>{if(confirm("Удалить файл "+f.name+"?"))try{await operation("readwrite",s=>s.delete(f.id));await render();}catch{fail();}}));card.append(icon,name,size,actions);grid.append(card);}}catch{fail();}}
- window.stoldomLocalFiles={list:()=>operation("readonly",s=>s.getAll()),open:(f)=>download(f,/\.(pdf|png|jpe?g|webp|gif)$/i.test(f.name)),download:f=>download(f,false)};
+ for(const f of visible){const card=document.createElement("article"),icon=document.createElement("div"),name=document.createElement("strong"),size=document.createElement("small"),actions=document.createElement("div");icon.className="cheatIcon";const ext=f.name.split(".").pop().toLowerCase(),img=/^(png|jpg|jpeg|webp|gif)$/.test(ext);icon.textContent=img?"🖼️":/^(xls|xlsx|xlsm|csv)$/.test(ext)?"📊":ext==="pdf"?"📕":"📄";name.textContent=f.name;size.textContent=Math.max(1,Math.round(f.blob.size/1024))+" КБ";actions.className="cheatActions";if(/^(docx|xls|xlsx|xlsm|csv|txt|pdf|png|jpg|jpeg|webp|gif)$/.test(ext))actions.append(action("Открыть",()=>openFile(f)));actions.append(action("Скачать",()=>download(f,false)),action("Удалить",async()=>{if(confirm("Удалить файл "+f.name+"?"))try{await operation("readwrite",s=>s.delete(f.id));textCache.delete(f.id);await render();}catch{fail();}}));card.append(icon,name,size,actions);grid.append(card);}}catch{fail();}}
+ const textCache=new Map();
+ const wordNS="http://schemas.openxmlformats.org/wordprocessingml/2006/main";
+ async function readDocument(f){
+   const ext=f.name.split(".").pop().toLowerCase(),blob=f.blob;
+   if(blob.size>20*1024*1024)throw Error("Для встроенного чтения доступно до 20 МБ.");
+   if(ext==="txt")return {kind:"text",text:await blob.text()};
+   if(ext==="docx"){
+     if(!window.XLSX?.CFB)throw Error("Модуль чтения Word недоступен.");
+     const zip=XLSX.CFB.read(new Uint8Array(await blob.arrayBuffer()),{type:"array"});
+     const item=XLSX.CFB.find(zip,"word/document.xml");
+     if(!item?.content)throw Error("Не найден текст документа Word.");
+     const xml=new DOMParser().parseFromString(new TextDecoder().decode(new Uint8Array(item.content)),"application/xml");
+     if(xml.querySelector("parsererror"))throw Error("Повреждённый документ Word.");
+     const paras=Array.from(xml.getElementsByTagNameNS(wordNS,"p"),p=>Array.from(p.getElementsByTagNameNS(wordNS,"t"),t=>t.textContent).join(""));
+     return {kind:"text",text:paras.join("\n")};
+   }
+   if(/^(xls|xlsx|xlsm|csv)$/.test(ext)){
+     if(!window.XLSX)throw Error("Модуль Excel недоступен.");
+     const wb=XLSX.read(await blob.arrayBuffer(),{type:"array",sheetRows:1000});
+     const sheets=wb.SheetNames.map(name=>({name,rows:XLSX.utils.sheet_to_json(wb.Sheets[name],{header:1,raw:false,defval:"",blankrows:false}).slice(0,1000).map(row=>row.slice(0,100))}));
+     return {kind:"sheets",sheets,text:sheets.map(sh=>sh.name+"\n"+sh.rows.map(row=>row.join(" ")).join("\n")).join("\n")};
+   }
+   if(ext==="pdf"){
+     const pdfjs=await import("./vendor/pdfjs/pdf.min.mjs");
+     pdfjs.GlobalWorkerOptions.workerSrc="/vendor/pdfjs/pdf.worker.min.mjs";
+     const task=pdfjs.getDocument({data:new Uint8Array(await blob.arrayBuffer()),isEvalSupported:false,useSystemFonts:true});
+     try{const pdf=await task.promise,parts=[];for(let i=1;i<=Math.min(pdf.numPages,100);i++){const page=await pdf.getPage(i),content=await page.getTextContent();parts.push(content.items.map(x=>x.str||"").join(" "));page.cleanup();}return {kind:"text",text:parts.join("\n")};}finally{await task.destroy();}
+   }
+   return {kind:"unsupported",text:""};
+ }
+ async function documentText(f){
+   if(!/\.(docx|xlsx?|xlsm|csv|txt|pdf)$/i.test(f.name))return "";
+   if(!textCache.has(f.id)){const pending=readDocument(f).then(d=>d.text.slice(0,300000)).catch(e=>{textCache.delete(f.id);throw e;});textCache.set(f.id,pending);}
+   return textCache.get(f.id);
+ }
+ const reader=$("cheatFileReader"),readerBody=$("cheatFileReaderBody");
+ let readerSeq=0;
+ $("cheatFileReaderClose").onclick=()=>reader.close();
+ reader.addEventListener("close",()=>{readerSeq++;readerBody.replaceChildren();});
+ async function openFile(f){
+   if(/\.(pdf|png|jpe?g|webp|gif)$/i.test(f.name)){download(f,true);return;}
+   if(!/\.(docx|xlsx?|xlsm|csv|txt)$/i.test(f.name)){download(f,false);return;}
+   const seq=++readerSeq;$("cheatFileReaderTitle").textContent=f.name;readerBody.textContent="Открываю документ…";if(!reader.open)reader.showModal();
+   try{const d=await readDocument(f);if(seq!==readerSeq)return;readerBody.replaceChildren();
+     if(d.kind==="sheets"){for(const sh of d.sheets){const h=document.createElement("h3");h.textContent=sh.name;const table=document.createElement("table");table.style.cssText="border-collapse:collapse;font-size:12px;margin-bottom:16px";for(const row of sh.rows.slice(0,200)){const tr=table.insertRow();for(const v of row){const td=tr.insertCell();td.textContent=String(v??"");td.style.cssText="border:1px solid #d9e1eb;padding:5px;white-space:pre-wrap";}}readerBody.append(h,table);}const note=document.createElement("p");note.textContent="Предпросмотр: до 200 строк на лист и 100 столбцов.";readerBody.append(note);}
+     else{const p=document.createElement("div");p.style.cssText="white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.6";p.textContent=d.text.slice(0,300000)||"Текст не найден.";readerBody.append(p);}
+   }catch(e){if(seq===readerSeq)readerBody.textContent=e.message||"Не удалось открыть документ.";}
+ }
+ window.stoldomLocalFiles={list:()=>operation("readonly",s=>s.getAll()),open:openFile,download:f=>download(f,false),text:documentText};
  async function add(files){let skipped=0;try{for(const item of files){const file=item.file||item;const relativePath=item.relativePath||file.webkitRelativePath||file.name;if(!/\.(pdf|xls|xlsx|xlsm|csv|doc|docx|txt|png|jpg|jpeg|webp|gif)$/i.test(file.name)||file.size>50*1024*1024){skipped++;continue;}await operation("readwrite",s=>s.add({name:file.name,blob:file,relativePath}));}folderPath="";await render();if(skipped)status.textContent+=" · Пропущено: "+skipped+" (формат или размер более 50 МБ).";}catch{fail();}}
  $("cheatOpen").addEventListener("click",()=>{desk.showModal();render();});$("cheatClose").addEventListener("click",()=>desk.close());const addButton=$("cheatAdd"),addMenu=$("cheatAddMenu");
  function toggleAddMenu(open){addMenu.hidden=!open;addButton.setAttribute("aria-expanded",String(open));}
