@@ -572,9 +572,9 @@ body.is-processing label[for="fileInput"]{pointer-events:none;opacity:.6}
 <script src="/workspace-core.js?v=alatau-xls-20261125" defer></script>
 <script src="/vendor/qrcode.js?v=1" defer></script>
 <script src="/kgd-brand.js?v=1" defer></script>
-<script src="/kgd-export.js?v=20261127-labels-stats-page" defer></script>
+<script src="/kgd-export.js?v=landscape-20261203" defer></script>
 <script src="/stoldom-exchange.js?v=1" defer></script>
-<script src="/statement-export.js?v=1" defer></script>
+<script src="/statement-export.js?v=landscape-20261203" defer></script>
 <script src="/app.js?v=invoice-layout-20261203" defer></script>
 <script src="/reconciliation.js?v=20261125-act-draft-2" defer></script>
 <script>
@@ -1005,20 +1005,30 @@ window.addEventListener("pageshow",()=>{if(document.activeElement!==field){field
 .tabletop .counterparty-lookup-toolbar .statement-export-icon{width:40px;min-width:40px;min-height:40px;padding:0;display:inline-flex;align-items:center;justify-content:center;flex:none}
 .statement-export-icon:disabled{opacity:.45;cursor:not-allowed}
 @media(max-width:550px){.counterparty-lookup-toolbar{justify-content:flex-start;width:100%}}
-@page statementReport{size:A4 portrait;margin:10mm}
+@page statementReport{size:A4 landscape;margin:12mm 12mm 14mm;@top-left{content:""}@top-center{content:""}@top-right{content:""}@bottom-left{content:""}@bottom-right{content:""}@bottom-center{content:"Страница " counter(page);font:9pt Arial,sans-serif;color:#526174}}
 @media print{
  body.statement-printing{background:white!important;display:block!important;overflow:visible!important;margin:0!important;padding:0!important}
  body.statement-printing>*:not(#statementPrintDocument){display:none!important}
- body.statement-printing #statementPrintDocument{page:statementReport;display:block!important;background:#fff;color:#17233a;font:10pt Arial,sans-serif;position:static!important;width:auto!important;margin:0!important;padding:0!important}
- #statementPrintDocument h1{font-size:16pt;margin:0 0 10pt}
- #statementPrintDocument dl{display:grid;grid-template-columns:42% 58%;gap:3pt;margin:0 0 10pt;overflow-wrap:anywhere}
- #statementPrintDocument dt{font-weight:bold}
- #statementPrintDocument dd{margin:0}
- #statementPrintDocument table{width:100%;min-width:0!important;table-layout:fixed;border-collapse:collapse;font-size:7pt}
+ body.statement-printing #statementPrintDocument{page:statementReport;display:block!important;background:#fff;color:#17233a;font:10pt Arial,sans-serif;position:static!important;width:auto!important;max-width:none!important;margin:0!important;padding:0!important;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+ #statementPrintDocument .sp-heading{text-align:center;border-bottom:1.5pt solid #294d70;padding-bottom:6pt;margin:0 0 8pt;position:static!important;background:white!important;box-shadow:none!important}
+ #statementPrintDocument h1{font-size:16pt;color:#193653;margin:0 0 4pt;letter-spacing:.4pt}
+ #statementPrintDocument .sp-company{font-size:12pt;font-weight:700;margin:0;overflow-wrap:anywhere}
+ #statementPrintDocument .sp-info{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5pt 14pt;margin:0 0 9pt;overflow-wrap:anywhere}
+ #statementPrintDocument .sp-info>div{display:flex;gap:5pt;align-items:baseline;min-width:0}
+ #statementPrintDocument dt{font-size:9pt;color:#526174;font-weight:400;flex:0 0 44%}
+ #statementPrintDocument dd{margin:0;font-size:10pt;font-weight:600;min-width:0}
+ #statementPrintDocument .sp-totals{display:flex;gap:6pt;margin:0 0 9pt;break-inside:avoid}
+ #statementPrintDocument .sp-totals>div{flex:1;min-width:0;padding:6pt 8pt;background:#f0f4f8!important;border:0.5pt solid #c7d1dc}
+ #statementPrintDocument .sp-totals span{display:block;color:#526174;font-size:9pt}
+ #statementPrintDocument .sp-totals strong{display:block;font-size:12pt;margin-top:3pt;overflow-wrap:anywhere}
+ #statementPrintDocument table{width:100%;min-width:0!important;table-layout:fixed;border-collapse:collapse;font-size:9pt;line-height:1.23}
  #statementPrintDocument thead{display:table-header-group}
  #statementPrintDocument tr{break-inside:avoid}
- #statementPrintDocument th,#statementPrintDocument td{position:static!important;white-space:pre-wrap!important;overflow-wrap:anywhere;vertical-align:top;border:1px solid #cbd5e1;padding:3pt!important;color:#17233a}
- #statementPrintDocument th{background:#e7edf5!important}
+ #statementPrintDocument th,#statementPrintDocument td{position:static!important;white-space:pre-wrap!important;overflow-wrap:anywhere;vertical-align:top;border:.5pt solid #c7d1dc;padding:4pt!important;color:#17233a;text-align:left}
+ #statementPrintDocument th{background:#e7edf5!important;font-weight:700}
+ #statementPrintDocument tbody tr:nth-child(odd) td{background:#f5f7fa!important}
+ #statementPrintDocument td:nth-child(4){text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
+ #statementPrintDocument td:nth-child(1),#statementPrintDocument td:nth-child(5),#statementPrintDocument td:nth-child(6){text-align:center}
 }
 </style>
 <style>#cheatGrid article{position:relative}#cheatGrid .cheat-delete{position:absolute;top:5px;right:5px;width:24px;height:24px;padding:0;border:0;border-radius:6px;background:transparent;color:#8b97a6;font-size:19px;line-height:1;cursor:pointer}#cheatGrid .cheat-delete:hover{color:#bd3333;background:#fcecec}#cheatGrid .cheat-name-row{display:flex;align-items:center;flex-wrap:wrap;gap:4px;min-width:0}#cheatGrid .cheat-name-row strong{min-width:0;overflow-wrap:anywhere}#cheatGrid .cheat-rename{border:0;background:transparent;color:#8290a0;padding:2px;line-height:1;cursor:pointer}#cheatGrid .cheat-name-input{width:100%;min-width:0;box-sizing:border-box;font:inherit;font-size:12px;padding:5px;border:1px solid #cbd5e1;border-radius:5px}#cheatGrid [hidden]{display:none!important}</style>
