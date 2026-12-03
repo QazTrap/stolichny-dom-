@@ -116,8 +116,10 @@ const fnoTimer=setInterval(()=>{checkFno().catch(()=>{});},86400000);fnoTimer.un
  const exchangeTimer=setInterval(()=>{for(const [k,v] of exchange)if(v.expires<Date.now())exchange.delete(k);},60000);exchangeTimer.unref();
 
 
-const {randomBytes}=require("node:crypto");
-const adminSessions=new Map();
+const {randomBytes,createHmac}=require("node:crypto");
+const adminSessionStore=require("./r2-library").sessions;
+function adminSessionId(token){const secret=process.env.R2_SECRET_ACCESS_KEY;if(!secret||!process.env.STOLDOM_ADMIN_LOGIN||!process.env.STOLDOM_ADMIN_PASSWORD)throw Error("Session storage is not configured");return createHmac("sha256",secret).update(JSON.stringify(["stoldom-admin-session-v1",process.env.STOLDOM_ADMIN_LOGIN,process.env.STOLDOM_ADMIN_PASSWORD,token])).digest("hex");}
+
 let adminFailures=0,adminWindow=0;
 function adminHeaders(req,res,next){
  res.set("Cache-Control","no-store");
@@ -129,16 +131,16 @@ function adminHeaders(req,res,next){
 }
 app.use("/api/admin",adminHeaders);
 app.options("/api/admin/*",(_req,res)=>res.sendStatus(204));
-app.post("/api/admin/login",express.json({limit:"4kb"}),(req,res)=>{
+app.post("/api/admin/login",express.json({limit:"4kb"}),async(req,res)=>{
  const login=process.env.STOLDOM_ADMIN_LOGIN,password=process.env.STOLDOM_ADMIN_PASSWORD;
  if(!login||!password||password.length<8)return res.status(503).json({error:"Настройте пароль не короче 8 символов"});
  const now=Date.now();if(now-adminWindow>60000){adminWindow=now;adminFailures=0;}
  if(adminFailures>=8)return res.status(429).json({error:"Повторите через минуту"});
  const eq=(a,b)=>timingSafeEqual(createHash("sha256").update(a).digest(),createHash("sha256").update(b).digest());
  if(typeof req.body?.login!=="string"||typeof req.body?.password!=="string"||!eq(req.body.login,login)||!eq(req.body.password,password)){adminFailures++;return res.status(401).json({error:"Неверный логин или пароль"});}
- const token=randomBytes(32).toString("hex");adminSessions.set(token,now+7*24*3600000);res.json({ok:true,token});
+ const token=randomBytes(32).toString("hex");try{await adminSessionStore.put(adminSessionId(token),{expiresAt:now+7*24*3600000});return res.json({ok:true,token});}catch(e){console.warn("Admin session storage unavailable");return res.status(503).json({error:"Хранилище сессий временно недоступно. Повторите вход."});}
 });
-function adminAuth(req,res,next){const token=(req.get("Authorization")||"").replace(/^Bearer /,"");if(!(adminSessions.get(token)>Date.now()))return res.sendStatus(401);req.adminToken=token;next();}
+async function adminAuth(req,res,next){const token=(req.get("Authorization")||"").replace(/^Bearer /,"");if(!/^[a-f0-9]{64}$/.test(token))return res.sendStatus(401);try{const id=adminSessionId(token),session=await adminSessionStore.get(id);if(!session||!Number.isFinite(session.expiresAt)||session.expiresAt<=Date.now()){if(session)await adminSessionStore.remove(id).catch(()=>{});return res.sendStatus(401);}req.adminToken=token;req.adminSessionId=id;}catch(e){console.warn("Admin session verification unavailable");return res.status(503).json({error:"Хранилище сессий временно недоступно."});}return next();}
 app.get("/api/admin/session",adminAuth,(_req,res)=>res.json({ok:true}));
 app.get("/api/admin/invoice-suppliers",adminAuth,(_req,res)=>{
   res.set("Cache-Control","no-store");
@@ -150,8 +152,7 @@ app.get("/api/admin/invoice-suppliers",adminAuth,(_req,res)=>{
 });
 
 require("./r2-library")(app,adminAuth);
-app.post("/api/admin/logout",adminAuth,(req,res)=>{adminSessions.delete(req.adminToken);res.json({ok:true});});
-const adminTimer=setInterval(()=>{for(const [k,v] of adminSessions)if(v<Date.now())adminSessions.delete(k);},60000);adminTimer.unref();
+app.post("/api/admin/logout",adminAuth,async(req,res)=>{try{await adminSessionStore.remove(req.adminSessionId);res.json({ok:true});}catch(e){return res.status(503).json({error:"Не удалось завершить сессию на сервере. Повторите выход."});}});
 
 
 
