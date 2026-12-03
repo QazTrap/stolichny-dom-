@@ -1133,7 +1133,7 @@
       '<td class="account-cell">'+accountPicker(x,"credit")+'</td>'+
       '<td>'+fieldDropdown("article","Статья ДДС",x.article||"Не указана")+'</td>'+
       '<td>'+fieldDropdown("docType","Тип документа 1С",x.docType||"Не выбран")+'</td>'+
-      '<td class="statement-comment" title="'+show(x.comment?x.comment:(x.purpose?"Назначение платежа из выписки: "+x.purpose:"В выписке не найден ни комментарий, ни назначение платежа"))+'"><span class="comment-preview">'+show(x.comment||x.purpose||"—")+'</span></td></tr>'
+      '<td class="statement-comment" style="touch-action:manipulation;user-select:text;-webkit-user-select:text"><span class="comment-preview">'+show(x.comment||x.purpose||"—")+'</span></td></tr>'
     ).join(""):'<tr><td colspan="'+(ledgerColumnsHidden?8:10)+'" class="empty">'+(fileLabel?(operationSearchQuery.trim()?"По поиску ничего не найдено. Очистите поле поиска.":"Нет операций по выбранным фильтрам"):"Операции не найдены")+'</td></tr>';
     if(selected!==null)attachRowEditor($("rows").querySelector('tr[data-id="'+selected+'"]'));
     syncLedgerVisibility();
@@ -1191,11 +1191,53 @@
     }
   });
 
+  let lastCommentTap=null;
+  function selectStatementComment(cell){
+    const preview=cell.querySelector(".comment-preview");
+    const selection=window.getSelection();
+    if(!preview||!selection)return;
+    const range=document.createRange();
+    range.selectNodeContents(preview);
+    selection.removeAllRanges();
+    selection.addRange(range);
+  }
+  $("rows").addEventListener("dblclick",event=>{
+    const cell=event.target.closest(".statement-comment");
+    if(!cell)return;
+    event.preventDefault();
+    event.stopPropagation();
+    selectStatementComment(cell);
+  });
+  document.addEventListener("copy",event=>{
+    const selection=window.getSelection();
+    const cell=selection?.anchorNode?.parentElement?.closest(".statement-comment");
+    const preview=cell?.querySelector(".comment-preview");
+    if(!preview||!selection.rangeCount||!event.clipboardData)return;
+    const full=document.createRange();
+    full.selectNodeContents(preview);
+    const selected=selection.getRangeAt(0);
+    if(selected.compareBoundaryPoints(Range.START_TO_START,full)===0&&selected.compareBoundaryPoints(Range.END_TO_END,full)===0){
+      event.clipboardData.setData("text/plain",preview.textContent);
+      event.preventDefault();
+    }
+  });
   // Ledger pickers can be used without opening the rest of the row.
   $("rows").addEventListener("click",event=>{
     const target=event.target;
     const row=target.closest("tr[data-id]");
     if(!row)return;
+    const commentCell=target.closest(".statement-comment");
+    if(commentCell){
+      lastRowTap=null;
+      lastCounterpartyTap=null;
+      const now=performance.now();
+      if(lastCommentTap?.cell===commentCell&&(event.detail>=2||now-lastCommentTap.time<450)){
+        lastCommentTap=null;
+        selectStatementComment(commentCell);
+      }else lastCommentTap={cell:commentCell,time:now};
+      return;
+    }
+    lastCommentTap=null;
     if(target.closest(".inline-ledger-select,.inline-ledger-custom")){
       if(target.matches("[data-inline-save]")){
         const custom=target.closest(".inline-ledger-custom");
