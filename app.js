@@ -527,21 +527,25 @@
       $(id).textContent=fallback(key);
     }
   }
-  let statementPdfBusy=false;
+  let statementPdfBusy=false,statementOrientationBusy=false;
   function prepareStatementExport(){
-    return window.StatementExport.prepare({rows:currentRows(rowsForDate()),allRows:ops,company,balances,core:C,currency:statementCurrency()});
+    return window.StatementExport.prepare({rows:currentRows(rowsForDate()),allRows:ops,company,balances,core:C,currency:statementCurrency(),hideLedger:ledgerColumnsHidden});
   }
-  $("statementPrint").addEventListener("click",()=>{
-    const report=prepareStatementExport();if(!report.rows.length)return;
-    try{window.StatementExport.print(report);}catch(error){alert(error.message||"Не удалось открыть печать.");}
-  });
-  $("statementPdf").addEventListener("click",async()=>{
-    if(statementPdfBusy)return;
-    const report=prepareStatementExport();if(!report.rows.length)return;
-    statementPdfBusy=true;$("statementPdf").disabled=true;
-    try{await window.StatementExport.download(report);}catch(error){alert(error.message||"Не удалось скачать PDF.");}
-    finally{statementPdfBusy=false;$("statementPdf").disabled=!currentRows(rowsForDate()).length;}
-  });
+  async function runStatementExport(kind){
+    if(statementOrientationBusy||statementPdfBusy)return;
+    statementOrientationBusy=true;
+    try{
+      const orientation=await window.StatementExport.chooseOrientation(ledgerColumnsHidden);
+      if(!orientation)return;
+      const report=prepareStatementExport();if(!report.rows.length)return;
+      if(kind==="print"){window.StatementExport.print(report,orientation);return;}
+      statementPdfBusy=true;$("statementPdf").disabled=true;
+      await window.StatementExport.download(report,orientation);
+    }catch(error){alert(error.message||(kind==="print"?"Не удалось открыть печать.":"Не удалось скачать PDF."));}
+    finally{statementOrientationBusy=false;statementPdfBusy=false;$("statementPdf").disabled=!currentRows(rowsForDate()).length;}
+  }
+  $("statementPrint").addEventListener("click",()=>runStatementExport("print"));
+  $("statementPdf").addEventListener("click",()=>runStatementExport("pdf"));
   function updateStats(visible,dateRows){
     const ready=ops.filter(x=>x.status==="ready").length;
     $("allChip").textContent=dateRows.length;
