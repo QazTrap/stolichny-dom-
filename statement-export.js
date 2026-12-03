@@ -25,9 +25,13 @@
   }
   function print(report){
     const section=document.getElementById("statementPrintDocument");
-    const node=(tag,text)=>{const el=document.createElement(tag);if(text!==undefined)el.textContent=text;return el;};
-    const info=node("dl");
-    for(const [label,v] of report.meta)info.append(node("dt",label),node("dd",v));
+    const node=(tag,text,cls)=>{const el=document.createElement(tag);if(text!==undefined)el.textContent=text;if(cls)el.className=cls;return el;};
+    const headBlock=node("header",undefined,"sp-heading");
+    headBlock.append(node("h1","БАНКОВСКИЕ ОПЕРАЦИИ"),node("p",report.meta[0][1],"sp-company"));
+    const info=node("dl",undefined,"sp-info");
+    for(const [label,v] of report.meta.slice(1,8)){const item=node("div");item.append(node("dt",label),node("dd",v));info.append(item);}
+    const totals=node("div",undefined,"sp-totals");
+    for(const [label,v] of report.meta.slice(8)){const item=node("div");item.append(node("span",label),node("strong",v));totals.append(item);}
     const table=node("table"),colgroup=node("colgroup");
     for(const w of widths){const col=node("col");col.style.width=(w/1084*100)+"%";colgroup.append(col);}
     table.append(colgroup);
@@ -35,21 +39,23 @@
     for(const label of report.columns)head.append(node("th",label));
     const body=table.createTBody();
     for(const row of report.rows){const tr=body.insertRow();for(const cell of row)tr.append(node("td",cell));}
-    section.replaceChildren(node("h1","STOLDOM.SITE — Банковские операции"),info,table);
+    section.replaceChildren(headBlock,info,totals,table);
     section.hidden=false;
+    const title=document.title;document.title="";
     document.body.classList.add("statement-printing");
-    const cleanup=()=>{document.body.classList.remove("statement-printing");section.hidden=true;section.replaceChildren();};
+    const cleanup=()=>{document.title=title;document.body.classList.remove("statement-printing");section.hidden=true;section.replaceChildren();};
     window.addEventListener("afterprint",cleanup,{once:true});
     try{window.print();}catch(e){window.removeEventListener("afterprint",cleanup);cleanup();throw e;}
   }
   async function pdf(report,imagePdf){
-    const W=1240,H=1754,M=78,BOTTOM=H-85,LH=24;
+    const W=1754,H=1240,M=76,BOTTOM=H-70,LH=26,TW=W-2*M;
+    const cw=widths.map(w=>w/1084*TW);
     const canvas=document.createElement("canvas");canvas.width=W;canvas.height=H;
     const ctx=canvas.getContext("2d",{alpha:false});if(!ctx)throw Error("Не удалось подготовить PDF");
     const pages=[];let y,page=0;
     function font(size,bold){ctx.font=(bold?"bold ":"")+size+"px Arial,sans-serif";}
-    function draw(text,x,yy,size=20,bold=false){font(size,bold);ctx.fillStyle="#17233a";ctx.fillText(String(text),x,yy);}
-    function wrap(text,max,size=20,bold=false){
+    function draw(text,x,yy,size=22,bold=false,color="#17233a",align="left"){font(size,bold);ctx.fillStyle=color;ctx.textAlign=align;ctx.fillText(String(text),x,yy);ctx.textAlign="left";}
+    function wrap(text,max,size=22,bold=false){
       font(size,bold);const out=[];
       for(const part of String(text).split(/\r?\n/)){
         let line="";
@@ -62,42 +68,52 @@
         out.push(line);
       }return out;
     }
-    function start(){page++;ctx.fillStyle="#fff";ctx.fillRect(0,0,W,H);draw("STOLDOM.SITE — Банковские операции",M,105,35,true);y=145;}
+    function start(){page++;ctx.fillStyle="#fff";ctx.fillRect(0,0,W,H);draw("БАНКОВСКИЕ ОПЕРАЦИИ",W/2,65,32,true,"#193653","center");y=90;
+      for(const line of wrap(report.meta[0][1],TW,25,true)){draw(line,W/2,y+22,25,true,"#193653","center");y+=30;}
+      ctx.fillStyle="#294d70";ctx.fillRect(M,y+8,TW,2);y+=26;
+    }
     async function finish(){
-      draw("STOLDOM.SITE  •  Страница "+page,M,H-35,19);
+      draw("Страница "+page,W/2,H-30,20,false,"#526174","center");
       const blob=await new Promise((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(Error("Не удалось создать PDF")),"image/jpeg",0.95));
       pages.push(new Uint8Array(await blob.arrayBuffer()));
     }
     function header(){
-      const lines=report.columns.map((v,i)=>wrap(v,widths[i]-12,18,true));
+      const lines=report.columns.map((v,i)=>wrap(v,cw[i]-16,21,true));
       const h=Math.max(...lines.map(a=>a.length))*LH+12;
-      ctx.fillStyle="#e7edf5";ctx.fillRect(M,y,1084,h);
+      ctx.fillStyle="#e7edf5";ctx.fillRect(M,y,TW,h);
       let x=M;
-      lines.forEach((a,i)=>{a.forEach((v,j)=>draw(v,x+6,y+23+j*LH,18,true));x+=widths[i];});
+      lines.forEach((a,i)=>{ctx.strokeStyle="#aebdcd";ctx.strokeRect(x,y,cw[i],h);a.forEach((v,j)=>draw(v,x+8,y+24+j*LH,21,true));x+=cw[i];});
       y+=h;
     }
     start();
-    for(const [label,v] of report.meta){
-      const lines=wrap(label+": "+v,1084,21);
-      for(const line of lines){if(y+LH>BOTTOM){await finish();start();}draw(line,M,y+22,21);y+=LH;}
-      y+=6;
+    const meta=report.meta.slice(1,8),half=(TW-28)/2;
+    for(let i=0;i<meta.length;i+=2){
+      const groups=meta.slice(i,i+2).map(([label,v])=>({label,lines:wrap(v,half-12,22)}));
+      const h=27+Math.max(...groups.map(g=>g.lines.length))*LH+8;
+      if(y+h+120>BOTTOM){await finish();start();}
+      groups.forEach((g,j)=>{const x=M+j*(half+28);draw(g.label,x,y+18,19,false,"#526174");g.lines.forEach((v,k)=>draw(v,x,y+43+k*LH,22,true));});y+=h;
     }
-    y+=14;
-    if(y+130>BOTTOM){await finish();start();}
-    header();
+    const summary=report.meta.slice(8),sw=TW/summary.length;
+    const cards=summary.map(([label,v])=>({labels:wrap(label,sw-24,19),values:wrap(v,sw-24,25,true)}));
+    const sh=Math.max(...cards.map(c=>c.labels.length*23+c.values.length*29))+26;
+    if(y+sh+100>BOTTOM){await finish();start();}
+    cards.forEach((c,i)=>{const x=M+i*sw;ctx.fillStyle="#f0f4f8";ctx.fillRect(x+2,y,sw-4,sh);c.labels.forEach((v,j)=>draw(v,x+12,y+22+j*23,19,false,"#526174"));c.values.forEach((v,j)=>draw(v,x+12,y+22+c.labels.length*23+j*29,25,true));});y+=sh+20;
+    if(y+100>BOTTOM){await finish();start();}header();
     for(const [index,row] of report.rows.entries()){
-      const cells=row.map((v,i)=>wrap(v,widths[i]-12,18));
+      const cells=row.map((v,i)=>wrap(v,cw[i]-16,21));
       const n=Math.max(...cells.map(a=>a.length));let pos=0;
-      if(n*LH+12<=BOTTOM-250&&y+n*LH+12>BOTTOM){await finish();start();header();}
+      if(n*LH+12<=BOTTOM-270&&y+n*LH+12>BOTTOM){await finish();start();header();}
       while(pos<n){
         let count=Math.floor((BOTTOM-y-12)/LH);
         if(count<1){await finish();start();header();count=Math.floor((BOTTOM-y-12)/LH);}
         const take=Math.min(count,n-pos),h=take*LH+12;
-        if(index%2===0){ctx.fillStyle="#f5f8fc";ctx.fillRect(M,y,1084,h);}
+        if(index%2===0){ctx.fillStyle="#f5f7fa";ctx.fillRect(M,y,TW,h);}
         let x=M;
         cells.forEach((lines,i)=>{
-          ctx.strokeStyle="#d4dbe4";ctx.strokeRect(x,y,widths[i],h);
-          lines.slice(pos,pos+take).forEach((v,j)=>draw(v,x+6,y+23+j*LH,18));x+=widths[i];
+          ctx.strokeStyle="#c7d1dc";ctx.strokeRect(x,y,cw[i],h);
+          const align=i===3?"right":i===0||i===4||i===5?"center":"left";
+          const tx=align==="right"?x+cw[i]-8:align==="center"?x+cw[i]/2:x+8;
+          lines.slice(pos,pos+take).forEach((v,j)=>draw(v,tx,y+24+j*LH,21,i===3,"#17233a",align));x+=cw[i];
         });
         y+=h;pos+=take;
       }
