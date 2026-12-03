@@ -25,7 +25,7 @@ async function s3(method,key,query={},body=Buffer.alloc(0),extra={}){
  const signing=hmac(hmac(hmac(hmac("AWS4"+secret,day),"auto"),"s3"),"aws4_request");
  headers.authorization="AWS4-HMAC-SHA256 Credential="+access+"/"+scope+", SignedHeaders="+signed+", Signature="+hmac(signing,"AWS4-HMAC-SHA256\n"+date+"\n"+scope+"\n"+sha(request)).toString("hex");
  const response=await fetch("https://"+host+uri+(qs?"?"+qs:""),{method,headers,...(["PUT","POST"].includes(method)?{body}:{}),signal:AbortSignal.timeout(120000),redirect:"error"});
- if(!response.ok&&response.status!==404){await response.body?.cancel();throw Object.assign(Error("R2 HTTP "+response.status),{status:502});}return response;
+ if(!response.ok&&response.status!==404){const xml=await response.text();const code=xml.match(/<Code>([A-Za-z0-9_]+)<\/Code>/)?.[1]||"Unknown";console.warn("R2 request failed",method,response.status,code);throw Object.assign(Error("R2 HTTP "+response.status+" ("+code+")"),{status:502});}return response;
 }
 async function load(){const r=await s3("GET",INDEX);if(r.status===404)return {files:[],pending:[]};const d=await r.json();if(!Array.isArray(d.files)||!Array.isArray(d.pending))throw Error("Индекс библиотеки повреждён");return d;}
 async function save(d){const r=await s3("PUT",INDEX,{},Buffer.from(JSON.stringify(d)),{"content-type":"application/json"});if(!r.ok)throw Error("Не удалось сохранить индекс");await r.body?.cancel();}
