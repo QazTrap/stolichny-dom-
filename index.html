@@ -574,8 +574,8 @@ body.is-processing label[for="fileInput"]{pointer-events:none;opacity:.6}
 <script src="/kgd-brand.js?v=1" defer></script>
 <script src="/kgd-export.js?v=landscape-20261203" defer></script>
 <script src="/stoldom-exchange.js?v=1" defer></script>
-<script src="/statement-export.js?v=landscape-20261203" defer></script>
-<script src="/app.js?v=invoice-layout-20261203" defer></script>
+<script src="/statement-export.js?v=orientation-20261203" defer></script>
+<script src="/app.js?v=statement-orientation-20261203" defer></script>
 <script src="/reconciliation.js?v=20261125-act-draft-2" defer></script>
 <script>
 document.querySelectorAll('.ai-sidebar [data-ai-prompt]').forEach(function(button){
@@ -1005,7 +1005,10 @@ window.addEventListener("pageshow",()=>{if(document.activeElement!==field){field
 .tabletop .counterparty-lookup-toolbar .statement-export-icon{width:40px;min-width:40px;min-height:40px;padding:0;display:inline-flex;align-items:center;justify-content:center;flex:none}
 .statement-export-icon:disabled{opacity:.45;cursor:not-allowed}
 @media(max-width:550px){.counterparty-lookup-toolbar{justify-content:flex-start;width:100%}}
+.sp-orientation{box-sizing:border-box;width:min(390px,calc(100vw - 28px));max-width:calc(100vw - 28px);border:1px solid #dce6f2;border-radius:18px;background:#fff;color:#17233a;padding:20px;box-shadow:0 20px 60px #14264026}
+.sp-orientation::backdrop{background:#14264045}.sp-orientation h3{margin:0 0 8px;font-size:19px}.sp-orientation p{font-size:13px;color:#526174;margin:0 0 15px}.sp-orientation-choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:14px}.sp-orientation-choices button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;min-height:106px;padding:12px 6px;white-space:normal}.sp-sheet{display:block;border:1.5px solid currentColor;border-radius:2px;background:repeating-linear-gradient(to bottom,transparent 0 5px,#cbd5e1 5px 6px,transparent 6px 9px);background-clip:content-box;padding:6px;box-sizing:border-box}.sp-sheet.portrait{width:32px;height:44px}.sp-sheet.landscape{width:44px;height:32px}.sp-orientation>button{width:100%}
 @page statementReport{size:A4 landscape;margin:12mm 12mm 14mm;@top-left{content:""}@top-center{content:""}@top-right{content:""}@bottom-left{content:""}@bottom-right{content:""}@bottom-center{content:"Страница " counter(page);font:9pt Arial,sans-serif;color:#526174}}
+@page statementPortrait{size:A4 portrait;margin:12mm 12mm 14mm;@top-left{content:""}@top-center{content:""}@top-right{content:""}@bottom-left{content:""}@bottom-right{content:""}@bottom-center{content:"Страница " counter(page);font:9pt Arial,sans-serif;color:#526174}}
 @media print{
  body.statement-printing{background:white!important;display:block!important;overflow:visible!important;margin:0!important;padding:0!important}
  body.statement-printing>*:not(#statementPrintDocument){display:none!important}
@@ -1027,8 +1030,14 @@ window.addEventListener("pageshow",()=>{if(document.activeElement!==field){field
  #statementPrintDocument th,#statementPrintDocument td{position:static!important;white-space:pre-wrap!important;overflow-wrap:anywhere;vertical-align:top;border:.5pt solid #c7d1dc;padding:4pt!important;color:#17233a;text-align:left}
  #statementPrintDocument th{background:#e7edf5!important;font-weight:700}
  #statementPrintDocument tbody tr:nth-child(odd) td{background:#f5f7fa!important}
- #statementPrintDocument td:nth-child(4){text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
- #statementPrintDocument td:nth-child(1),#statementPrintDocument td:nth-child(5),#statementPrintDocument td:nth-child(6){text-align:center}
+ #statementPrintDocument td.sp-money{text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
+ #statementPrintDocument td.sp-center{text-align:center}
+ body.statement-printing #statementPrintDocument.sp-portrait{page:statementPortrait}
+ #statementPrintDocument.sp-portrait table{font-size:7.5pt;line-height:1.2}
+ #statementPrintDocument.sp-portrait th,#statementPrintDocument.sp-portrait td{padding:3pt!important}
+ #statementPrintDocument.sp-portrait .sp-info{gap:4pt 8pt}
+ #statementPrintDocument.sp-portrait .sp-info>div{display:block}
+ #statementPrintDocument.sp-portrait .sp-totals strong{font-size:10pt}
 }
 </style>
 <style>#cheatGrid article{position:relative}#cheatGrid .cheat-delete{position:absolute;top:5px;right:5px;width:24px;height:24px;padding:0;border:0;border-radius:6px;background:transparent;color:#8b97a6;font-size:19px;line-height:1;cursor:pointer}#cheatGrid .cheat-delete:hover{color:#bd3333;background:#fcecec}#cheatGrid .cheat-name-row{display:flex;align-items:center;flex-wrap:wrap;gap:4px;min-width:0}#cheatGrid .cheat-name-row strong{min-width:0;overflow-wrap:anywhere}#cheatGrid .cheat-rename{border:0;background:transparent;color:#8290a0;padding:2px;line-height:1;cursor:pointer}#cheatGrid .cheat-name-input{width:100%;min-width:0;box-sizing:border-box;font:inherit;font-size:12px;padding:5px;border:1px solid #cbd5e1;border-radius:5px}#cheatGrid [hidden]{display:none!important}</style>
