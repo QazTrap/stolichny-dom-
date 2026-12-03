@@ -527,6 +527,21 @@
       $(id).textContent=fallback(key);
     }
   }
+  let statementPdfBusy=false;
+  function prepareStatementExport(){
+    return window.StatementExport.prepare({rows:currentRows(rowsForDate()),allRows:ops,company,balances,core:C,currency:statementCurrency()});
+  }
+  $("statementPrint").addEventListener("click",()=>{
+    const report=prepareStatementExport();if(!report.rows.length)return;
+    try{window.StatementExport.print(report);}catch(error){alert(error.message||"Не удалось открыть печать.");}
+  });
+  $("statementPdf").addEventListener("click",async()=>{
+    if(statementPdfBusy)return;
+    const report=prepareStatementExport();if(!report.rows.length)return;
+    statementPdfBusy=true;$("statementPdf").disabled=true;
+    try{await window.StatementExport.download(report);}catch(error){alert(error.message||"Не удалось скачать PDF.");}
+    finally{statementPdfBusy=false;$("statementPdf").disabled=!currentRows(rowsForDate()).length;}
+  });
   function updateStats(visible,dateRows){
     const ready=ops.filter(x=>x.status==="ready").length;
     $("allChip").textContent=dateRows.length;
@@ -537,6 +552,8 @@
     $("outgoingChip").textContent=dateRows.filter(x=>x.direction==="Исходящее").length;
     $("incomingChip").textContent=dateRows.filter(x=>x.direction==="Входящее").length;
     const t=C.totals(visible);
+    $("statementPrint").disabled=!visible.length;
+    $("statementPdf").disabled=!visible.length||statementPdfBusy;
     $("filteredTotal").textContent=fmt(t.incoming);
     $("outgoingTotal").textContent=fmt(t.outgoing);
     $("netTotal").textContent=fmt(t.net);
