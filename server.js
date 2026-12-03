@@ -140,6 +140,15 @@ app.post("/api/admin/login",express.json({limit:"4kb"}),(req,res)=>{
 });
 function adminAuth(req,res,next){const token=(req.get("Authorization")||"").replace(/^Bearer /,"");if(!(adminSessions.get(token)>Date.now()))return res.sendStatus(401);req.adminToken=token;next();}
 app.get("/api/admin/session",adminAuth,(_req,res)=>res.json({ok:true}));
+app.get("/api/admin/invoice-suppliers",adminAuth,(_req,res)=>{
+  res.set("Cache-Control","no-store");
+  try{
+    const suppliers=JSON.parse(process.env.STOLDOM_INVOICE_SUPPLIERS||"null");
+    if(!Array.isArray(suppliers)||!suppliers.length||suppliers.some(x=>!x||typeof x.id!=="string"||typeof x.name!=="string"))return res.status(503).json({ok:false,error:"Список поставщиков не настроен."});
+    return res.json({ok:true,suppliers});
+  }catch{return res.status(503).json({ok:false,error:"Список поставщиков недоступен."});}
+});
+
 require("./r2-library")(app,adminAuth);
 app.post("/api/admin/logout",adminAuth,(req,res)=>{adminSessions.delete(req.adminToken);res.json({ok:true});});
 const adminTimer=setInterval(()=>{for(const [k,v] of adminSessions)if(v<Date.now())adminSessions.delete(k);},60000);adminTimer.unref();
