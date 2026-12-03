@@ -151,6 +151,34 @@ app.get("/api/admin/invoice-suppliers",adminAuth,(_req,res)=>{
   }catch{return res.status(503).json({ok:false,error:"Список поставщиков недоступен."});}
 });
 
+
+const supplierProfileStorage=require("./r2-library").supplierProfiles;
+const supplierFields=["Seller","SellerBin","Kbe","Account","Bank","Bic","SellerAddress","Signer"];
+function allowedSupplier(id){try{const roster=JSON.parse(process.env.STOLDOM_INVOICE_SUPPLIERS||"[]");return Array.isArray(roster)&&roster.some(x=>x.id===id);}catch{return false;}}
+function cleanSupplierProfile(body){
+ if(!body||typeof body!=="object"||Array.isArray(body))return null;
+ const d={};for(const k of supplierFields){if(typeof body[k]!=="string"||body[k].length>1000)return null;d[k]=body[k].trim()}
+ d.Account=d.Account.replace(/\s/g,"").toUpperCase();d.Bic=d.Bic.toUpperCase();
+ if(!d.Seller||!/^\d{12}$/.test(d.SellerBin)||d.Account&&!/^KZ[A-Z0-9]{18}$/.test(d.Account)||d.Bic&&!/^[A-Z0-9]{8}(?:[A-Z0-9]{3})?$/.test(d.Bic)||d.Kbe&&!/^\d{2}$/.test(d.Kbe))return null;
+ return d;
+}
+app.get("/api/admin/invoice-supplier-profiles",adminAuth,async(req,res)=>{
+ if(!supplierProfileStorage.enabled())return res.json({ok:true,enabled:false,profiles:{}});
+ try{const roster=JSON.parse(process.env.STOLDOM_INVOICE_SUPPLIERS||"[]");const entries=await Promise.all(roster.map(async e=>[e.id,await supplierProfileStorage.get(e.id)]));return res.json({ok:true,enabled:true,profiles:Object.fromEntries(entries.filter(([,v])=>v))});}catch{return res.status(503).json({ok:false,error:"Хранилище реквизитов временно недоступно."});}
+});
+let supplierWriteQueue=Promise.resolve();
+app.post("/api/admin/invoice-supplier-profiles/:id",adminAuth,express.json({limit:"16kb"}),async(req,res)=>{
+ if(!supplierProfileStorage.enabled())return res.status(503).json({ok:false,error:"Облачное хранилище реквизитов не подключено."});
+ const id=req.params.id,d=cleanSupplierProfile(req.body?.profile);
+ if(!allowedSupplier(id)||!d)return res.status(400).json({ok:false,error:"Проверьте реквизиты выбранного поставщика."});
+ const task=supplierWriteQueue.then(async()=>{const roster=JSON.parse(process.env.STOLDOM_INVOICE_SUPPLIERS||"[]");const profiles=await Promise.all(roster.map(async e=>[e.id,await supplierProfileStorage.get(e.id)]));
+ const previous=profiles.find(([k])=>k===id)?.[1];if(previous&&previous.SellerBin!==d.SellerBin&&req.body?.previousBin!==previous.SellerBin)return {status:409,error:"ИИН/БИН сохранённой карточки изменился. Обновите список."};
+ if(profiles.some(([k,v])=>k!==id&&v?.SellerBin===d.SellerBin))return {status:409,error:"Этот ИИН/БИН уже привязан к другому поставщику."};
+ const profile={...d,updatedAt:Date.now()};await supplierProfileStorage.put(id,profile);return {status:200,profile};});
+ supplierWriteQueue=task.catch(()=>{});
+ try{const result=await task;return res.status(result.status).json(result.profile?{ok:true,profile:result.profile}:{ok:false,error:result.error});}catch{return res.status(503).json({ok:false,error:"Не удалось сохранить реквизиты на сервере."});}
+});
+
 require("./r2-library")(app,adminAuth);
 app.post("/api/admin/logout",adminAuth,async(req,res)=>{try{await adminSessionStore.remove(req.adminSessionId);res.json({ok:true});}catch(e){return res.status(503).json({error:"Не удалось завершить сессию на сервере. Повторите выход."});}});
 
