@@ -1198,6 +1198,7 @@ function syncLanSettings(){
  $("invLanStatus").textContent=supplierCloudState==="ready"?"Подключено к общей базе в локальной сети.":supplierCloudState==="error"?"Локальная база недоступна. Проверьте соединение.":cfg?"Подключение к локальной базе…":"Локальная база не подключена.";
 }
 async function connectLan(){
+ requireInvoiceAccess();
  if(supplierState!=="ready")throw Error("Войдите в личный кабинет.");
  const previous=lanConfig(),address=validLanAddress($("invLanAddress").value.trim()),key=$("invLanKey").value.trim()||(previous?.address===address?previous.key:"");
  const cfg={address,key};const data=await localRpc("list",{},cfg);
@@ -1243,7 +1244,7 @@ async function refreshSupplierRoster(preferred){
  try{
  const r=await fetch("https://stoldom-api-production.up.railway.app/api/admin/invoice-suppliers",{headers:{Authorization:"Bearer "+token},cache:"no-store",signal:AbortSignal.timeout(15000)});
  if(rev!==supplierRevision)return;
- if(r.status===401){supplierState="auth";options();window.dispatchEvent(new CustomEvent("stoldom:auth-expired",{detail:token}));return;}
+ if(r.status===401||r.status===403){supplierState="auth";options();window.dispatchEvent(new CustomEvent("stoldom:auth-expired",{detail:token}));return;}
  if(!r.ok)throw Error("supplier list");
  const d=await r.json();if(rev!==supplierRevision)return;
  if(!Array.isArray(d.suppliers)||!d.suppliers.length)throw Error("supplier list");
@@ -1282,6 +1283,7 @@ async function refreshSupplierProfiles(token,rev){
  catch(e){if(rev===supplierRevision){supplierCloudState="error";supplierCloudProfiles={};options();syncLanSettings();$("invLanStatus").textContent=e.message;}}
 }
 async function saveCompany(){
+ requireInvoiceAccess();
  const id=val("SellerBin"),selected=$("invCompanyList").value;
  if(supplierState!=="ready"||!Object.hasOwn(companyChoices,selected))throw Error("Сначала выберите поставщика из списка.");
  if(!validBin(id)||!val("Seller"))throw Error("Укажите наименование и 12 цифр ИИН/БИН поставщика.");
@@ -1499,9 +1501,9 @@ function render(d,target){
  closing.append(node("div","Всего наименований "+t.rows.length+", на сумму "+fmt(t.total)+" KZT"),node("strong","Всего к оплате: "+capitalized(words(t.total))));
  const sign=add("div",undefined,"iv-sign");sign.append(node("strong","Исполнитель"),node("span",undefined,"iv-sign-line"),node("span",d.Signer?"/"+d.Signer+"/":"/________________/"));
 }
-function persist(){const d=data();validate(d);const j=load("journal",[]),previous=j.find(x=>x.id===active);const owner=d.SellerBin,year=d.Date.slice(0,4);if(previous&&(previous.SellerBin!==owner||previous.Date.slice(0,4)!==year)){active=null;d.Number="";}if(!d.Number){const nums=j.filter(x=>x.SellerBin===owner&&x.Date.slice(0,4)===year).map(x=>/^\d+$/.test(x.Number)?Number(x.Number):0);d.Number=String(Math.max(0,...nums)+1).padStart(11,"0");set("Number",d.Number)}if(j.some(x=>x.id!==active&&x.SellerBin===owner&&x.Date.slice(0,4)===year&&x.Number===d.Number))throw Error("Счёт с таким номером уже существует у этого поставщика за этот год.");d.id=active||crypto.randomUUID();d.saved=Date.now();store("journal",[d,...j.filter(x=>x.id!==d.id)]);active=d.id;try{rememberBuyer(d);rememberKnp(d)}catch{}try{store("catalog",[...new Set([...load("catalog",[]),...d.rows.map(r=>r.name)])].slice(-500));catalog()}catch{}last=d;render(d,$("invPaper"));$("invPaper").hidden=false;journal();say("Счёт № "+d.Number+" сохранён в этом браузере.");return d}
-function openRecord(d,copy=false){knpLastSignature="";knpConfirmedSignature=knpSignature(d);active=copy?null:d.id;for(const k of keys)set(k,copy&&k==="Number"?"":copy&&k==="Date"?today():d[k]);items.replaceChildren();d.rows.forEach(row);calc();options();say(copy?"Копия счёта. Проверьте данные и сохраните.":"Счёт открыт для редактирования.")}
-function journal(){const box=$("invJournal");box.replaceChildren();const j=load("journal",[]);if(!j.length){box.textContent="Пока нет счетов.";return}for(const d of j){const r=document.createElement("div"),label=document.createElement("span"),a=document.createElement("button"),b=document.createElement("button");r.className="iv-history";label.textContent="№ "+d.Number+" · "+d.Date+" · "+d.Seller+" → "+d.Buyer+" · "+fmt(totals(d).total)+" ₸";a.className=b.className="btn outline";a.type=b.type="button";a.textContent="Открыть";b.textContent="Копия";a.onclick=()=>openRecord(d);b.onclick=()=>openRecord(d,true);r.append(label,a,b);box.append(r)}}
+function persist(){requireInvoiceAccess();const d=data();validate(d);const j=load("journal",[]),previous=j.find(x=>x.id===active);const owner=d.SellerBin,year=d.Date.slice(0,4);if(previous&&(previous.SellerBin!==owner||previous.Date.slice(0,4)!==year)){active=null;d.Number="";}if(!d.Number){const nums=j.filter(x=>x.SellerBin===owner&&x.Date.slice(0,4)===year).map(x=>/^\d+$/.test(x.Number)?Number(x.Number):0);d.Number=String(Math.max(0,...nums)+1).padStart(11,"0");set("Number",d.Number)}if(j.some(x=>x.id!==active&&x.SellerBin===owner&&x.Date.slice(0,4)===year&&x.Number===d.Number))throw Error("Счёт с таким номером уже существует у этого поставщика за этот год.");d.id=active||crypto.randomUUID();d.saved=Date.now();store("journal",[d,...j.filter(x=>x.id!==d.id)]);active=d.id;try{rememberBuyer(d);rememberKnp(d)}catch{}try{store("catalog",[...new Set([...load("catalog",[]),...d.rows.map(r=>r.name)])].slice(-500));catalog()}catch{}last=d;render(d,$("invPaper"));$("invPaper").hidden=false;journal();say("Счёт № "+d.Number+" сохранён в этом браузере.");return d}
+function openRecord(d,copy=false){requireInvoiceAccess();knpLastSignature="";knpConfirmedSignature=knpSignature(d);active=copy?null:d.id;for(const k of keys)set(k,copy&&k==="Number"?"":copy&&k==="Date"?today():d[k]);items.replaceChildren();d.rows.forEach(row);calc();options();say(copy?"Копия счёта. Проверьте данные и сохраните.":"Счёт открыт для редактирования.")}
+function journal(){requireInvoiceAccess();const box=$("invJournal");box.replaceChildren();const j=load("journal",[]);if(!j.length){box.textContent="Пока нет счетов.";return}for(const d of j){const r=document.createElement("div"),label=document.createElement("span"),a=document.createElement("button"),b=document.createElement("button");r.className="iv-history";label.textContent="№ "+d.Number+" · "+d.Date+" · "+d.Seller+" → "+d.Buyer+" · "+fmt(totals(d).total)+" ₸";a.className=b.className="btn outline";a.type=b.type="button";a.textContent="Открыть";b.textContent="Копия";a.onclick=()=>openRecord(d);b.onclick=()=>openRecord(d,true);r.append(label,a,b);box.append(r)}}
 const api="https://stoldom-api-production.up.railway.app/api/kgd/",sessionKey="stoldom.kgd.session.v1";
 let kgd=null;function session(){try{const d=JSON.parse(localStorage.getItem(sessionKey)||"null");return d?.expiresAt>Date.now()?d:null}catch{return null}}
 async function request(route,token,body){const r=await fetch(api+route,{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+token},body:JSON.stringify(body||{}),cache:"no-store",credentials:"omit",signal:AbortSignal.timeout(32000)}),d=await r.json();if(!r.ok||!d.ok){if(r.status===401){kgd=null;try{localStorage.removeItem(sessionKey)}catch{}$("invKgdAuth").hidden=false}throw Error(d.error||"Ошибка КГД")}return d}
@@ -1580,6 +1582,7 @@ async function invoiceOutput(kind){
  const buttons=["invPdf","invPrintButton","invWhatsapp"].map($);buttons.forEach(b=>b.disabled=true);
  let tab=null;
  try{
+ requireInvoiceAccess();
  const d=last||persist();
  if(kind==="print"){const p=$("invPrint"),title=document.title;render(d,p);dlg.close();document.body.classList.add("iv-print");document.title="";try{window.print()}finally{document.title=title;document.body.classList.remove("iv-print");p.replaceChildren();dlg.showModal()}return;}
  let shareFiles=false;if(kind==="whatsapp"&&navigator.share&&navigator.canShare){try{shareFiles=navigator.canShare({files:[new File(["test"],"test.pdf",{type:"application/pdf"})]})}catch{}}
@@ -1595,6 +1598,35 @@ async function invoiceOutput(kind){
  finally{invoiceExportBusy=false;buttons.forEach(b=>b.disabled=false)}
 }
 function run(fn){try{fn()}catch(e){say(e.message||"Не удалось выполнить действие.")}}
-initLookups();initKnp();$("invLanConnect").onclick=async()=>{const b=$("invLanConnect");b.disabled=true;try{await connectLan()}catch(e){$("invLanStatus").textContent=e.message||"Не удалось подключить локальную базу."}finally{b.disabled=false}};$("invLanDisconnect").onclick=()=>{if(!confirm("Отключить общую память на этом компьютере? Данные на сервере останутся."))return;localStorage.removeItem(lanKeyName);supplierCloudState="off";supplierCloudProfiles={};options();syncLanSettings()};$("invLanSettings").addEventListener("toggle",()=>{if($("invLanSettings").open)syncLanSettings()});window.addEventListener("stoldom:auth-changed",()=>{if(dlg.open)refreshSupplierRoster($("invCompanyList").value)});$("invOpen").onclick=()=>{const preferred=$("invCompanyList").value;if(!items.children.length)fresh(false);catalog();journal();dlg.showModal();syncLookups();refreshSupplierRoster(preferred);refreshHistoryCompanies()};$("invClose").onclick=()=>dlg.close();dlg.addEventListener("close",()=>{hideLookup("supplier");hideLookup("buyer");hideKnp();$("invKgdKey").value="";for(const target of ["seller","buyer"]){importRevisions[target]++;$(importPrefix(target)+"Parse").disabled=false;}});dlg.addEventListener("input",e=>{if(e.target.matches("input,select,textarea")&&!["invKgdKey","invCompanyList","invSupplierSearch","invBuyerSearch","invKnpSearch"].includes(e.target.id)&&!e.target.closest(".iv-import")&&!e.target.closest("#invLanSettings")){calc();if(e.target.id==="invBuyer"||e.target.id==="invBuyerBin")syncLookups()}});$("invCompanyList").onchange=()=>{resetImport("seller");fillCompany(val("CompanyList"))};$("invSaveCompany").onclick=async()=>{const btn=$("invSaveCompany");btn.disabled=true;try{say(await saveCompany())}catch(e){say(e.message||"Не удалось сохранить реквизиты.")}finally{btn.disabled=false}};$("invAdd").onclick=()=>{row();calc()};$("invNew").onclick=()=>fresh(true);for(const target of ["seller","buyer"]){const p=importPrefix(target);$(p+"Parse").onclick=()=>fillPasted(target);$(p+"Pdf").onchange=()=>{if($(p+"Pdf").files.length)$(p+"Text").value="";};}$("invKgd").onclick=()=>lookup();$("invKgdLogin").onclick=()=>lookup(true);$("invPdf").onclick=()=>invoiceOutput("pdf");$("invPrintButton").onclick=()=>invoiceOutput("print");$("invWhatsapp").onclick=()=>invoiceOutput("whatsapp");
+initLookups();initKnp();$("invLanConnect").onclick=async()=>{const b=$("invLanConnect");b.disabled=true;try{await connectLan()}catch(e){$("invLanStatus").textContent=e.message||"Не удалось подключить локальную базу."}finally{b.disabled=false}};$("invLanDisconnect").onclick=()=>{if(!confirm("Отключить общую память на этом компьютере? Данные на сервере останутся."))return;localStorage.removeItem(lanKeyName);supplierCloudState="off";supplierCloudProfiles={};options();syncLanSettings()};$("invLanSettings").addEventListener("toggle",()=>{if($("invLanSettings").open)syncLanSettings()});let invoiceVerifiedToken="",invoiceOpening=false,invoiceAuthRevision=0;
+function invoiceLogin(){window.stoldomReturnToInvoice=true;$("edsLoginOpen").click()}
+function clearInvoiceAccess(){
+ invoiceAuthRevision++;supplierRevision++;invoiceVerifiedToken="";supplierRoster=[];supplierCloudProfiles={};supplierState="auth";supplierCloudState="off";historyCompanies={};
+ if(dlg.open)dlg.close();
+ fresh(false);$("invJournal").replaceChildren();$("invCatalog").replaceChildren();$("invPaper").replaceChildren();$("invPrint").replaceChildren();$("invLanKey").value="";options();
+}
+function requireInvoiceAccess(){if(!invoiceVerifiedToken||invoiceVerifiedToken!==supplierToken()||supplierState==="auth")throw Error("Войдите в STOLDOM, чтобы работать со счетами.")}
+async function verifyInvoiceSession(token){
+ const r=await fetch("https://stoldom-api-production.up.railway.app/api/admin/session",{headers:{Authorization:"Bearer "+token},cache:"no-store",signal:AbortSignal.timeout(15000)});
+ if(r.status===401||r.status===403){window.dispatchEvent(new CustomEvent("stoldom:auth-expired",{detail:token}));return false}
+ if(!r.ok)throw Error("Не удалось проверить вход. Повторите попытку.");
+ return true;
+}
+window.addEventListener("stoldom:auth-changed",()=>{if(invoiceVerifiedToken&&invoiceVerifiedToken!==supplierToken())clearInvoiceAccess()});
+$("invOpen").onclick=async()=>{
+ if(invoiceOpening||dlg.open)return;
+ const token=supplierToken();if(!token){invoiceLogin();return}
+ const b=$("invOpen"),rev=++invoiceAuthRevision;invoiceOpening=true;b.disabled=true;
+ try{
+  const ok=await verifyInvoiceSession(token);
+  if(!ok){if(!supplierToken())invoiceLogin();return}
+  if(rev!==invoiceAuthRevision||token!==supplierToken())return;
+  invoiceVerifiedToken=token;
+  const preferred=$("invCompanyList").value;if(!items.children.length)fresh(false);catalog();journal();dlg.showModal();syncLookups();refreshSupplierRoster(preferred);refreshHistoryCompanies();
+ }catch(e){alert(e.message||"Не удалось проверить авторизацию.")}
+ finally{invoiceOpening=false;b.disabled=false}
+};
+document.addEventListener("visibilitychange",async()=>{if(document.hidden||!dlg.open||!invoiceVerifiedToken)return;const token=invoiceVerifiedToken;try{await verifyInvoiceSession(token)}catch{/* A temporary connection error does not expose another user's session. */}});
+$("invClose").onclick=()=>dlg.close();dlg.addEventListener("close",()=>{hideLookup("supplier");hideLookup("buyer");hideKnp();$("invKgdKey").value="";for(const target of ["seller","buyer"]){importRevisions[target]++;$(importPrefix(target)+"Parse").disabled=false;}});dlg.addEventListener("input",e=>{if(e.target.matches("input,select,textarea")&&!["invKgdKey","invCompanyList","invSupplierSearch","invBuyerSearch","invKnpSearch"].includes(e.target.id)&&!e.target.closest(".iv-import")&&!e.target.closest("#invLanSettings")){calc();if(e.target.id==="invBuyer"||e.target.id==="invBuyerBin")syncLookups()}});$("invCompanyList").onchange=()=>{resetImport("seller");fillCompany(val("CompanyList"))};$("invSaveCompany").onclick=async()=>{const btn=$("invSaveCompany");btn.disabled=true;try{say(await saveCompany())}catch(e){say(e.message||"Не удалось сохранить реквизиты.")}finally{btn.disabled=false}};$("invAdd").onclick=()=>{row();calc()};$("invNew").onclick=()=>fresh(true);for(const target of ["seller","buyer"]){const p=importPrefix(target);$(p+"Parse").onclick=()=>fillPasted(target);$(p+"Pdf").onchange=()=>{if($(p+"Pdf").files.length)$(p+"Text").value="";};}$("invKgd").onclick=()=>lookup();$("invKgdLogin").onclick=()=>lookup(true);$("invPdf").onclick=()=>invoiceOutput("pdf");$("invPrintButton").onclick=()=>invoiceOutput("print");$("invWhatsapp").onclick=()=>invoiceOutput("whatsapp");
 })();</script>
 </body></html>
