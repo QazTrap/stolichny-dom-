@@ -1295,7 +1295,7 @@ async function saveCompany(){
  d.Account=account;d.Bic=d.Bic.toUpperCase();const key=id+"|"+account;
  if(lanConfig()){
   if(supplierCloudState!=="ready")throw Error("Общая память недоступна. Подключите локальный сервер, чтобы не создавать разные версии реквизитов.");
-  const response=await localRpc("save",{id:selected,profile:d,revision:supplierCloudProfiles[selected]?.revision||0});supplierCloudProfiles[selected]=response.profile;
+  const response=await localRpc("save",{id:selected,profile:d,revision:supplierCloudProfiles[selected]?.revision||0});requireInvoiceAccess();supplierCloudProfiles[selected]=response.profile;
  }
 
  if(c[id]&&compactAccount(c[id].Account)===account)delete c[id];c[key]=d;store("companies",c);old[selected]={bin:id,account};store("supplierBindings",old);profiles[selected]=d;store("supplierProfiles",profiles);
@@ -1588,6 +1588,7 @@ async function invoiceOutput(kind){
  let shareFiles=false;if(kind==="whatsapp"&&navigator.share&&navigator.canShare){try{shareFiles=navigator.canShare({files:[new File(["test"],"test.pdf",{type:"application/pdf"})]})}catch{}}
  if(kind==="whatsapp"&&!shareFiles){tab=window.open("about:blank","_blank");if(tab)tab.opener=null}
  const file=await invoicePdf(d);
+ requireInvoiceAccess();
  if(kind==="pdf"){downloadInvoiceFile(file);say("PDF скачан. Счёт сохранён в журнале.");return;}
  if(shareFiles){try{await navigator.share({files:[file],title:"Счет на оплату"});say("Счёт передан в меню отправки.");return}catch(e){if(e.name==="AbortError"){say("Отправка отменена.");return}}}
  downloadInvoiceFile(file);
@@ -1621,7 +1622,7 @@ $("invOpen").onclick=async()=>{
   const ok=await verifyInvoiceSession(token);
   if(!ok){if(!supplierToken())invoiceLogin();return}
   if(rev!==invoiceAuthRevision||token!==supplierToken())return;
-  invoiceVerifiedToken=token;
+  invoiceVerifiedToken=token;supplierState="loading";
   const preferred=$("invCompanyList").value;if(!items.children.length)fresh(false);catalog();journal();dlg.showModal();syncLookups();refreshSupplierRoster(preferred);refreshHistoryCompanies();
  }catch(e){alert(e.message||"Не удалось проверить авторизацию.")}
  finally{invoiceOpening=false;b.disabled=false}
