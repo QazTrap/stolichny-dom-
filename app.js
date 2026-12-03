@@ -153,15 +153,35 @@
     const title=document.createElement("div");title.textContent="Официальные источники • "+String(result.checkedAt||"").slice(0,10);title.style.cssText="font-weight:600;margin-top:8px";aiStatus.append(title);
     for(const source of result.sources){try{const u=new URL(source.url);if(u.protocol!=="https:"||!["adilet.zan.kz","kgd.gov.kz","gov.kz","nationalbank.kz","zan.gov.kz"].some(d=>u.hostname===d||u.hostname.endsWith("."+d)))continue;const a=document.createElement("a");a.href=u.href;a.target="_blank";a.rel="noopener noreferrer";a.textContent=source.title||u.hostname;a.style.cssText="display:block;color:#245d9c;text-decoration:underline;overflow-wrap:anywhere;margin:4px 0";aiStatus.append(a);}catch{}}
   }
+  async function searchLocalLibrary(prompt){
+    if(!/(найд|поиск|поищи|покажи|открой|отыщи|где|ищи)/i.test(prompt)||!/(шпаргал|скрин|папк|файл|справоч|инструкц|документ)/i.test(prompt))return false;
+    aiStatus.textContent="Ищу в локальной библиотеке…";
+    const normalize=value=>String(value||"").toLowerCase().replace(/ё/g,"е").replace(/[^\p{L}\p{N}]+/gu," ").trim();
+    const stop=/^(найд\p{L}*|поиск\p{L}*|поищи|покажи|открой|отыщи|где|ищи|шпаргал\p{L}*|скрин\p{L}*|папк\p{L}*|файл\p{L}*|справоч\p{L}*|инструкц\p{L}*|документ\p{L}*|нужн\p{L}*|мне|как|для|по|про|в|на|из|и|о|с|все|всю)$/u;
+    const tokens=normalize(prompt).split(" ").filter(t=>t&&!stop.test(t));
+    const score=(value)=>{const words=normalize(value).split(" ");return tokens.reduce((n,t)=>n+(words.some(w=>w===t||(t.length>=4&&w.startsWith(t.slice(0,Math.max(3,t.length-2)))))?1:0),0);};
+    const results=[];let unavailable=0;
+    try{for(const f of await window.stoldomLocalFiles.list()){const path=f.relativePath||f.name,n=score(path);if(n||!tokens.length)results.push({label:f.name,path,score:n,open:()=>window.stoldomLocalFiles.open(f)});}}catch{unavailable++;}
+    try{const response=await fetch("/cheat-library.json");if(!response.ok)throw Error();const data=await response.json();for(const d of data.docs||[]){const n=score([d.title,d.note,...(d.rows||[]).flat()].join(" "));if(n||!tokens.length)results.push({label:d.title,path:"Справочники STOLDOM",score:n,open:()=>window.stoldomOpenReference(d.title)});}}catch{unavailable++;}
+    results.sort((a,b)=>b.score-a.score||a.label.localeCompare(b.label,"ru"));
+    aiStatus.textContent=results.length?"Найдено: "+results.length+" · локальный поиск":"Ничего не найдено. Попробуйте другие слова или название файла.";
+    for(const item of results.slice(0,12)){const box=document.createElement("div"),b=document.createElement("button"),path=document.createElement("small");b.type="button";b.className="btn outline";b.textContent=item.label;b.style.cssText="width:100%;white-space:normal;overflow-wrap:anywhere;text-align:left";path.textContent=item.path;path.style.cssText="display:block;overflow-wrap:anywhere";b.onclick=async()=>{try{await item.open();}catch{path.textContent="Не удалось открыть документ.";}};box.style.marginTop="8px";box.append(b,path);aiStatus.append(box);}
+    if(results.length>12)aiStatus.append(document.createTextNode("\nПоказаны первые 12. Уточните запрос."));
+    if(unavailable)aiStatus.append(document.createTextNode("\nЧасть библиотеки недоступна."));
+    return true;
+  }
   if(aiRun&&aiPrompt&&aiStatus){
     aiPrompt.disabled=false;aiRun.disabled=false;
     const badge=document.querySelector(".ai-sidebar-head span");if(badge)badge.textContent="AI";
     aiStatus.style.whiteSpace="pre-wrap";aiStatus.style.overflowWrap="anywhere";
     aiRun.addEventListener("click",async()=>{
+      const prompt=aiPrompt.value.trim();if(!prompt)return;
+      aiStatus.hidden=false;
+      aiRun.disabled=true;
+      try{if(await searchLocalLibrary(prompt))return;}finally{aiRun.disabled=false;}
       let token="";try{token=localStorage.getItem("stoldomAdminSession")||sessionStorage.getItem("stoldomAdminSession")||"";}catch{try{token=sessionStorage.getItem("stoldomAdminSession")||"";}catch{}}
       aiStatus.hidden=false;
       if(!token){aiStatus.textContent="Сначала войдите в личный кабинет.";return;}
-      const prompt=aiPrompt.value.trim();if(!prompt)return;
       const posting=ops.length>0&&/разнес|разнос|раскид|распредел|проводк|выписк|дт.?кт|json|посади|заполни/i.test(prompt);
       if(posting&&!confirm("Проанализировать все "+ops.length+" операций? OpenAI получит суммы, назначения и выбранные сведения истории 1С. Назначения могут содержать конфиденциальные данные. Для периода выписки также выполняется отдельный поиск общих норм без данных предприятия (с расходом API). Исходные даты и суммы не изменятся."))return;
       aiRun.disabled=true;aiStatus.textContent="Анализирую…";
