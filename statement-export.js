@@ -7,7 +7,7 @@
   const columns=["Дата","Направление","Контрагент / ИИН/БИН","Сумма","Дт","Кт","Статья ДДС","Тип документа 1С","Комментарий / назначение"];
   const widths=[90,100,185,110,52,52,130,145,220];
   const value=v=>v===null||v===undefined||v===""?"—":String(v);
-  function prepare({rows,allRows,company={},balances=[],core,currency="KZT"}){
+  function prepare({rows,allRows,company={},balances=[],core,currency="KZT",hideLedger=false}){
     const period=core.statementPeriodLabel(company,allRows);
     const selectedPeriod=core.statementPeriodLabel({},rows);
     const t=core.totals(rows);
@@ -15,15 +15,37 @@
     const fmt=n=>money.format(n)+(currency==="KZT"?" ₸":" "+currency);
     const balance=n=>Number.isFinite(n)?fmt(n):"— (не указан)";
     const dates=rows.map(x=>core.dateText(x.date)).filter(d=>/^\d{2}\.\d{2}\.\d{4}$/.test(d)).map(d=>d.slice(6,10)+"-"+d.slice(3,5)+"-"+d.slice(0,2)).sort();
-    return {filename:dates.length?"STOLDOM_Операции_"+dates[0]+"_"+dates[dates.length-1]+".pdf":"STOLDOM_Операции_без_дат.pdf",columns:[...columns],meta:[
+    const indexes=columns.map((_,i)=>i).filter(i=>!hideLedger||(i!==4&&i!==5));
+    return {widths:indexes.map(i=>widths[i]),filename:dates.length?"STOLDOM_Операции_"+dates[0]+"_"+dates[dates.length-1]+".pdf":"STOLDOM_Операции_без_дат.pdf",columns:indexes.map(i=>columns[i]),meta:[
       ["Организация / ИП",value(company.name)],["ИИН/БИН",value(company.bin)],["Банк",value(company.bank)],["Счёт",value(company.account)],
       ["Период исходной выписки",period.text],["Даты операций по фильтру",selectedPeriod.text],
       ["Входящий остаток (вся выписка)",balance(balances[0])],["Исходящий остаток (вся выписка)",balance(balances[1])],
       ["Приход по фильтру",fmt(t.incoming)],["Расход по фильтру",fmt(t.outgoing)],["Количество операций",t.count+" из "+allRows.length],
       ...(t.unknown?[["Направление не определено",String(t.unknown)]]:[])
-    ],rows:rows.map(x=>[value(x.date),value(x.direction),[value(x.name||x.originalName),x.bin].filter(Boolean).join("\n"),fmt(Number(x.amount)||0),value(x.debit),value(x.credit),value(x.article),value(x.docType),value(x.comment||x.purpose)])};
+    ],rows:rows.map(x=>[value(x.date),value(x.direction),[value(x.name||x.originalName),x.bin].filter(Boolean).join("\n"),fmt(Number(x.amount)||0),value(x.debit),value(x.credit),value(x.article),value(x.docType),value(x.comment||x.purpose)].filter((_,i)=>indexes.includes(i)))};
   }
-  function print(report){
+  function chooseOrientation(hideLedger=false){
+    return new Promise(resolve=>{
+      const dlg=document.createElement("dialog");dlg.className="sp-orientation";
+      dlg.setAttribute("aria-labelledby","spOrientationTitle");
+      const title=document.createElement("h3");title.id="spOrientationTitle";title.textContent="Ориентация страницы";
+      const note=document.createElement("p");note.textContent=hideLedger?"Дт и Кт скрыты — в документе их не будет.":"Документ включает колонки Дт и Кт.";
+      const choices=document.createElement("div");choices.className="sp-orientation-choices";
+      const cancel=document.createElement("button");cancel.type="button";cancel.className="btn outline";cancel.textContent="Отмена";
+      let selected=null;
+      for(const [orientation,label] of [["portrait","Книжная"],["landscape","Альбомная"]]){
+        const btn=document.createElement("button");btn.type="button";btn.className="btn outline";
+        const icon=document.createElement("span");icon.className="sp-sheet "+orientation;icon.setAttribute("aria-hidden","true");
+        const name=document.createElement("strong");name.textContent=label;
+        btn.append(icon,name);btn.addEventListener("click",()=>{selected=orientation;dlg.close();});choices.append(btn);
+      }
+      cancel.addEventListener("click",()=>dlg.close());
+      dlg.append(title,note,choices,cancel);document.body.append(dlg);
+      dlg.addEventListener("close",()=>{dlg.remove();resolve(selected);},{once:true});
+      try{dlg.showModal();}catch(e){dlg.remove();resolve(null);}
+    });
+  }
+  function print(report,orientation="landscape"){
     const section=document.getElementById("statementPrintDocument");
     const node=(tag,text,cls)=>{const el=document.createElement(tag);if(text!==undefined)el.textContent=text;if(cls)el.className=cls;return el;};
     const headBlock=node("header",undefined,"sp-heading");
@@ -33,23 +55,25 @@
     const totals=node("div",undefined,"sp-totals");
     for(const [label,v] of report.meta.slice(8)){const item=node("div");item.append(node("span",label),node("strong",v));totals.append(item);}
     const table=node("table"),colgroup=node("colgroup");
-    for(const w of widths){const col=node("col");col.style.width=(w/1084*100)+"%";colgroup.append(col);}
+    const ws=report.widths||widths, totalWidth=ws.reduce((a,b)=>a+b,0);
+    for(const w of ws){const col=node("col");col.style.width=(w/totalWidth*100)+"%";colgroup.append(col);}
     table.append(colgroup);
     const head=table.createTHead().insertRow();
     for(const label of report.columns)head.append(node("th",label));
     const body=table.createTBody();
-    for(const row of report.rows){const tr=body.insertRow();for(const cell of row)tr.append(node("td",cell));}
+    for(const row of report.rows){const tr=body.insertRow();row.forEach((cell,i)=>{const label=report.columns[i];tr.append(node("td",cell,label==="Сумма"?"sp-money":["Дата","Дт","Кт"].includes(label)?"sp-center":undefined));});}
     section.replaceChildren(headBlock,info,totals,table);
+    section.classList.toggle("sp-portrait",orientation==="portrait");
     section.hidden=false;
     const title=document.title;document.title="";
     document.body.classList.add("statement-printing");
-    const cleanup=()=>{document.title=title;document.body.classList.remove("statement-printing");section.hidden=true;section.replaceChildren();};
+    const cleanup=()=>{document.title=title;document.body.classList.remove("statement-printing");section.hidden=true;section.classList.remove("sp-portrait");section.replaceChildren();};
     window.addEventListener("afterprint",cleanup,{once:true});
     try{window.print();}catch(e){window.removeEventListener("afterprint",cleanup);cleanup();throw e;}
   }
-  async function pdf(report,imagePdf){
-    const W=1754,H=1240,M=76,BOTTOM=H-70,LH=26,TW=W-2*M;
-    const cw=widths.map(w=>w/1084*TW);
+  async function pdf(report,imagePdf,orientation="landscape"){
+    const portrait=orientation==="portrait",W=portrait?1240:1754,H=portrait?1754:1240,M=portrait?64:76,BOTTOM=H-70,LH=portrait?23:26,TW=W-2*M;
+    const ws=report.widths||widths,totalWidth=ws.reduce((a,b)=>a+b,0),cw=ws.map(w=>w/totalWidth*TW),tableFont=portrait?18:21;
     const canvas=document.createElement("canvas");canvas.width=W;canvas.height=H;
     const ctx=canvas.getContext("2d",{alpha:false});if(!ctx)throw Error("Не удалось подготовить PDF");
     const pages=[];let y,page=0;
@@ -78,11 +102,11 @@
       pages.push(new Uint8Array(await blob.arrayBuffer()));
     }
     function header(){
-      const lines=report.columns.map((v,i)=>wrap(v,cw[i]-16,21,true));
+      const lines=report.columns.map((v,i)=>wrap(v,cw[i]-16,tableFont,true));
       const h=Math.max(...lines.map(a=>a.length))*LH+12;
       ctx.fillStyle="#e7edf5";ctx.fillRect(M,y,TW,h);
       let x=M;
-      lines.forEach((a,i)=>{ctx.strokeStyle="#aebdcd";ctx.strokeRect(x,y,cw[i],h);a.forEach((v,j)=>draw(v,x+8,y+24+j*LH,21,true));x+=cw[i];});
+      lines.forEach((a,i)=>{ctx.strokeStyle="#aebdcd";ctx.strokeRect(x,y,cw[i],h);a.forEach((v,j)=>draw(v,x+8,y+LH-2+j*LH,tableFont,true));x+=cw[i];});
       y+=h;
     }
     start();
@@ -100,7 +124,7 @@
     cards.forEach((c,i)=>{const x=M+i*sw;ctx.fillStyle="#f0f4f8";ctx.fillRect(x+2,y,sw-4,sh);c.labels.forEach((v,j)=>draw(v,x+12,y+22+j*23,19,false,"#526174"));c.values.forEach((v,j)=>draw(v,x+12,y+22+c.labels.length*23+j*29,25,true));});y+=sh+20;
     if(y+100>BOTTOM){await finish();start();}header();
     for(const [index,row] of report.rows.entries()){
-      const cells=row.map((v,i)=>wrap(v,cw[i]-16,21));
+      const cells=row.map((v,i)=>wrap(v,cw[i]-16,tableFont));
       const n=Math.max(...cells.map(a=>a.length));let pos=0;
       if(n*LH+12<=BOTTOM-270&&y+n*LH+12>BOTTOM){await finish();start();header();}
       while(pos<n){
@@ -111,20 +135,20 @@
         let x=M;
         cells.forEach((lines,i)=>{
           ctx.strokeStyle="#c7d1dc";ctx.strokeRect(x,y,cw[i],h);
-          const align=i===3?"right":i===0||i===4||i===5?"center":"left";
+          const label=report.columns[i],align=label==="Сумма"?"right":["Дата","Дт","Кт"].includes(label)?"center":"left";
           const tx=align==="right"?x+cw[i]-8:align==="center"?x+cw[i]/2:x+8;
-          lines.slice(pos,pos+take).forEach((v,j)=>draw(v,tx,y+24+j*LH,21,i===3,"#17233a",align));x+=cw[i];
+          lines.slice(pos,pos+take).forEach((v,j)=>draw(v,tx,y+LH-2+j*LH,tableFont,label==="Сумма","#17233a",align));x+=cw[i];
         });
         y+=h;pos+=take;
       }
     }
     await finish();return imagePdf(pages,W,H);
   }
-  async function download(report){
-    const bytes=await pdf(report,globalThis.KgdExport.imagePdf);
+  async function download(report,orientation="landscape"){
+    const bytes=await pdf(report,globalThis.KgdExport.imagePdf,orientation);
     const url=URL.createObjectURL(new Blob([bytes],{type:"application/pdf"}));
     const link=document.createElement("a");link.href=url;link.download=report.filename;
     document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
   }
-  return {prepare,print,pdf,download};
+  return {prepare,print,pdf,download,chooseOrientation};
 });
