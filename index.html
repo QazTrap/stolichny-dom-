@@ -1080,7 +1080,7 @@ window.addEventListener("pageshow",()=>{if(document.activeElement!==field){field
 <div class="ct-tabs" role="tablist" aria-label="Вид договора"><button type="button" role="tab" data-ct-type="labor" aria-selected="true">Трудовой договор</button><button type="button" role="tab" data-ct-type="rent" aria-selected="false">Договор аренды</button></div>
 <div id="ctFields"></div>
 <details id="ctExtra"><summary>Дополнительные реквизиты и условия</summary><div id="ctExtraFields"></div></details>
-<div class="ct-actions"><button type="button" class="btn outline" id="ctCompany">Подставить организацию</button><button type="button" class="btn outline" id="ctClear">Очистить</button></div>
+<div class="ct-actions"><button type="button" class="btn outline" id="ctCompany" hidden style="display:none!important" aria-hidden="true" tabindex="-1">Подставить организацию</button><button type="button" class="btn outline" id="ctClear">Очистить</button></div>
 <p class="ct-note">Незаполненные поля останутся линиями для ручного ввода. Данные не отправляются на сервер.</p>
 <button type="button" class="btn primary" id="ctGenerate">Сформировать договор</button>
 <div class="ct-preview" id="ctPreviewBox" hidden><div class="ct-preview-top"><strong>Предпросмотр договора</strong><button type="button" class="btn outline" id="ctEdit">Редактировать</button></div><div id="ctPaper"></div><textarea id="ctPreview" spellcheck="false" aria-label="Текст договора" hidden></textarea><p class="ct-note" id="ctNote"></p></div>
