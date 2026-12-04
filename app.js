@@ -90,7 +90,14 @@
     }
     return count;
   }
-  function aiHistory(owner){return new Promise(resolve=>{
+  async function aiHistory(owner){
+    if(!/^\d{12}$/.test(owner))return null;
+    if(window.stoldomLocalMemory?.configured()){
+      const d=await window.stoldomLocalMemory.snapshot(owner);
+      if(String(d?.organization?.bin||"")!==owner||!Array.isArray(d.postings)||!Array.isArray(d.counterparties)||!Array.isArray(d.contracts))throw Error("Память 1С не соответствует предприятию выписки.");
+      return d;
+    }
+    return new Promise(resolve=>{
     if(!/^\d{12}$/.test(owner)){resolve(null);return;}
     try{const q=indexedDB.open("stoldom-accounting-history",1);q.onupgradeneeded=()=>q.result.createObjectStore("companies",{keyPath:"bin"});q.onerror=()=>resolve(null);q.onsuccess=()=>{const db=q.result;const get=db.transaction("companies").objectStore("companies").get(owner);get.onsuccess=()=>{db.close();const d=get.result?.data;resolve(String(d?.organization?.bin||"")===owner?d:null);};get.onerror=()=>{db.close();resolve(null);};};}catch{resolve(null);}
   });}
@@ -277,22 +284,16 @@
   }
 
   // Conservative historical suggestions: only exact counterparty and bank-side match.
-  document.addEventListener("click",event=>{
+  document.addEventListener("click",async event=>{
     if(!event.target.closest("#stHistoryApply"))return;
     const owner=String($("companyBinFull")?.textContent||"").replace(/\D/g,"");
     if(!/^\d{12}$/.test(owner)||!ops.length){toast("Загрузите выписку с ИИН/БИН");return;}
     if(statementCurrency()!=="KZT"){toast("Подбор пока доступен только для выписок KZT");return;}
     const snapshot=ops;
-    const req=indexedDB.open("stoldom-accounting-history",1);
-    req.onupgradeneeded=()=>req.result.createObjectStore("companies",{keyPath:"bin"});
-    req.onerror=()=>toast("История 1С недоступна");
-    req.onsuccess=()=>{
-      const db=req.result,q=db.transaction("companies").objectStore("companies").get(owner);
-      q.onerror=()=>{db.close();toast("Не удалось прочитать историю");};
-      q.onsuccess=()=>{
-        db.close();
+    try{
+        const d=await aiHistory(owner);
         if(snapshot!==ops||owner!==String($("companyBinFull")?.textContent||"").replace(/\D/g,""))return;
-        const d=q.result?.data;if(!d){toast("Сначала загрузите выгрузку 1С");return;}
+        if(!d){toast("Сначала загрузите выгрузку 1С");return;}
         const ids=new Map(),rules=new Map(),byKind=new Map(),byPurpose=new Map();
         const kind=t=>{
           t=String(t||"").toLowerCase().replace(/ё/g,"е");
@@ -338,8 +339,7 @@
           x.status=C.validateOperation(x);changed++;
         }
         render();scheduleSave();toast("Предложено проводок: "+changed+". Без однозначного совпадения: "+ambiguous);
-      };
-    };
+    }catch(e){toast(e.message||"Не удалось получить историю 1С");}
   });
   function toast(message){
     $("toast").textContent=String(message);
