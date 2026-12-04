@@ -1248,7 +1248,7 @@ function options(){
  if(supplierState==="auth"||supplierState==="error"){const button=document.createElement("button");button.type="button";button.className="btn outline";button.style.cssText="margin-left:6px;padding:4px 9px;font-size:12px";button.textContent=supplierState==="auth"?"Войти":"Повторить";button.onclick=()=>{if(supplierState==="auth"){dlg.close();window.stoldomReturnToInvoice=true;$("edsLoginOpen").click()}else refreshSupplierRoster($("invCompanyList").value)};$("invCompanyHint").append(button)}
 }
 async function refreshSupplierRoster(preferred){
- const rev=++supplierRevision;supplierRoster=[];supplierCloudProfiles={};supplierCloudState="loading";supplierState="loading";options();
+ const rev=++supplierRevision;supplierRoster=[];supplierCloudProfiles={};memoryCompanies={};memoryStatus="";supplierCloudState="loading";supplierState="loading";options();
  let token="";try{token=localStorage.getItem("stoldomAdminSession")||sessionStorage.getItem("stoldomAdminSession")||""}catch{}
  if(!token){supplierState="auth";options();return;}
  try{
@@ -1288,9 +1288,9 @@ function fillMissingSupplier(){
  if(changed)calc();
 }
 async function refreshSupplierProfiles(token,rev){
- const cfg=lanConfig();if(!cfg){supplierCloudState="off";supplierCloudProfiles={};options();syncLanSettings();return}
+ const cfg=lanConfig();if(!cfg){supplierCloudState="off";supplierCloudProfiles={};memoryCompanies={};memoryStatus="";options();syncLanSettings();return}
  try{const result=await localRpc("list",{},cfg);if(rev!==supplierRevision)return;supplierCloudProfiles=result.profiles||{};supplierCloudState="ready";options();fillMissingSupplier();syncLanSettings();void refreshMemoryCompanies(cfg,rev);}
- catch(e){if(rev===supplierRevision){supplierCloudState="error";supplierCloudProfiles={};options();syncLanSettings();$("invLanStatus").textContent=e.message;}}
+ catch(e){if(rev===supplierRevision){supplierCloudState="error";supplierCloudProfiles={};memoryCompanies={};memoryStatus="";options();syncLanSettings();$("invLanStatus").textContent=e.message;}}
 }
 async function saveCompany(){
  requireInvoiceAccess();
@@ -1609,7 +1609,7 @@ async function invoiceOutput(kind){
  finally{invoiceExportBusy=false;buttons.forEach(b=>b.disabled=false)}
 }
 function run(fn){try{fn()}catch(e){say(e.message||"Не удалось выполнить действие.")}}
-initLookups();initKnp();$("invLanConnect").onclick=async()=>{const b=$("invLanConnect");b.disabled=true;try{await connectLan()}catch(e){$("invLanStatus").textContent=e.message||"Не удалось подключить локальную базу."}finally{b.disabled=false}};$("invLanDisconnect").onclick=()=>{if(!confirm("Отключить общую память на этом компьютере? Данные на сервере останутся."))return;localStorage.removeItem(lanKeyName);supplierCloudState="off";supplierCloudProfiles={};options();syncLanSettings()};$("invLanSettings").addEventListener("toggle",()=>{if($("invLanSettings").open)syncLanSettings()});let invoiceVerifiedToken="",invoiceOpening=false,invoiceAuthRevision=0;
+initLookups();initKnp();$("invLanConnect").onclick=async()=>{const b=$("invLanConnect");b.disabled=true;try{await connectLan()}catch(e){$("invLanStatus").textContent=e.message||"Не удалось подключить локальную базу."}finally{b.disabled=false}};$("invLanDisconnect").onclick=()=>{if(!confirm("Отключить общую память на этом компьютере? Данные на сервере останутся."))return;localStorage.removeItem(lanKeyName);supplierRevision++;supplierCloudState="off";supplierCloudProfiles={};memoryCompanies={};memoryStatus="";options();syncLanSettings()};$("invLanSettings").addEventListener("toggle",()=>{if($("invLanSettings").open)syncLanSettings()});let invoiceVerifiedToken="",invoiceOpening=false,invoiceAuthRevision=0;
 function invoiceLogin(){window.stoldomReturnToInvoice=true;$("edsLoginOpen").click()}
 function clearInvoiceAccess(){
  invoiceAuthRevision++;supplierRevision++;invoiceVerifiedToken="";supplierRoster=[];supplierCloudProfiles={};supplierState="auth";supplierCloudState="off";historyCompanies={};memoryCompanies={};memoryStatus="";
