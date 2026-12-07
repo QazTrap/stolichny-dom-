@@ -114,6 +114,45 @@ const fnoTimer=setInterval(()=>{checkFno().catch(()=>{});},86400000);fnoTimer.un
    req.exchangeSlot.snapshot=d;req.exchangeSlot.expires=Date.now()+exchangeTTL;res.json({ok:true,postings:d.postings.length});
  });
  app.get(exchangePath+"/snapshot",exchangeSlot,(req,res)=>req.exchangeSlot.snapshot?res.json(req.exchangeSlot.snapshot):res.sendStatus(404));
+
+ // PDF requisites for the 1C processor. Authenticated by the existing connector key.
+ // Raw files and extracted text are not persisted or forwarded to an AI provider.
+ let requisitesPdfBusy=false;
+ app.post("/api/1c/requisites/pdf",express.raw({type:"application/pdf",limit:"10mb"}),async (req,res)=>{
+   if(!Buffer.isBuffer(req.body)||req.body.length<5||req.body.subarray(0,5).toString("ascii")!=="%PDF-")return res.status(400).json({error:"Выберите PDF-файл."});
+   if(requisitesPdfBusy)return res.status(429).json({error:"Повторите попытку позже."});
+   requisitesPdfBusy=true;
+   let task,timer;
+   try{
+     const pdfjs=await import("pdfjs-dist/legacy/build/pdf.mjs");
+     task=pdfjs.getDocument({data:new Uint8Array(req.body),isEvalSupported:false,useSystemFonts:true,stopAtErrors:true,verbosity:0});
+     const text=await Promise.race([(async()=>{
+       const pdf=await task.promise;
+       if(pdf.numPages>20)throw Error("PDF должен содержать не более 20 страниц.");
+       const lines=[];
+       for(let i=1;i<=pdf.numPages;i++){
+         const page=await pdf.getPage(i);
+         const c=await page.getTextContent();
+         let line="",lastY=null;
+         for(const item of c.items){
+           if(typeof item.str!=="string")continue;
+           const y=item.transform?.[5];
+           if(lastY!==null&&Number.isFinite(y)&&Math.abs(lastY-y)>3&&line.trim()){lines.push(line.trim());line="";}
+           line+=(line?" ":"")+item.str;
+           if(Number.isFinite(y))lastY=y;
+           if(item.hasEOL){if(line.trim())lines.push(line.trim());line="";lastY=null;}
+         }
+         if(line.trim())lines.push(line.trim());
+         page.cleanup();
+         if(lines.join("\n").length>50000)throw Error("Документ слишком длинный. Выберите блок реквизитов.");
+       }
+       return lines.join("\n").trim();
+     })(),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error("Превышено время чтения PDF.")),20000)})]);
+     if(!text)return res.status(422).json({error:"PDF не содержит текстового слоя. OCR сканов пока не подключён."});
+     res.json({text});
+   }catch(e){res.status(422).json({error: ["PDF должен содержать не более 20 страниц.","Документ слишком длинный. Выберите блок реквизитов.","Превышено время чтения PDF."].includes(e.message)?e.message:"Не удалось прочитать PDF. Проверьте файл и отсутствие пароля."});}
+   finally{clearTimeout(timer);try{if(task)await task.destroy();}catch{}requisitesPdfBusy=false;}
+ });
  const exchangeTimer=setInterval(()=>{for(const [k,v] of exchange)if(v.expires<Date.now())exchange.delete(k);},60000);exchangeTimer.unref();
 
 
