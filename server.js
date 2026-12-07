@@ -60,6 +60,8 @@ app.get("/api/health",(_req,res)=>{
   res.set("Cache-Control","no-store");
   res.json({ok:true,service:"STOLDOM.SITE",module:"bank-statement-workspace",dataProcessing:"browser-only"});
 });
+app.get("/salary",(_req,res)=>{res.set("Cache-Control","no-store");res.sendFile(path.join(__dirname,"salary-2026.html"));});
+app.get("/salary-2026.js",(_req,res)=>{res.set("Cache-Control","no-store");res.type("application/javascript");res.sendFile(path.join(__dirname,"salary-2026.js"));});
 app.get("/",(_req,res)=>{
   res.set("Cache-Control","no-store");
   res.sendFile(path.join(__dirname,"index.html"));
