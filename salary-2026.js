@@ -102,35 +102,48 @@ $("payroll").addEventListener("submit",e=>{e.preventDefault();recalc();});
 const printStyle=document.createElement("style");
 printStyle.textContent=`
 .salary-print-sheet{display:none}
-@page{size:A4 portrait;margin:14mm 15mm}
+@page{size:A4 portrait;margin:12mm 12mm}
 @media print{
  html,body{margin:0!important;padding:0!important;background:#fff!important;color:#172333!important}
  body>main{display:none!important}
- .salary-print-sheet{display:block!important;width:100%;font:10.5pt/1.35 Arial,sans-serif;color:#172333;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+ .salary-print-sheet{display:block!important;width:100%;font:12pt/1.28 Arial,sans-serif;color:#14243a;print-color-adjust:exact;-webkit-print-color-adjust:exact}
  .salary-print-sheet *{box-sizing:border-box}
- .sp-head{display:flex;align-items:center;justify-content:space-between;gap:12mm;border-bottom:2px solid #244a70;padding-bottom:4mm;margin-bottom:5mm}
- .sp-brand{font-size:16pt;font-weight:800;letter-spacing:.6px;color:#244a70}
- .sp-brand small{display:block;font-size:8.5pt;font-weight:400;letter-spacing:0;color:#52647a}
- .sp-date{text-align:right;font-size:9pt;color:#52647a}
- .salary-print-sheet h1{font-size:21pt;line-height:1.15;margin:0 0 2mm}
- .sp-sub{font-size:10pt;color:#52647a;margin-bottom:5mm}
- .sp-meta{display:grid;grid-template-columns:1fr 1fr;gap:2mm 7mm;border:1px solid #c9d6e3;border-radius:2mm;padding:3mm 4mm;margin-bottom:5mm}
- .sp-meta div{display:flex;flex-direction:column;gap:1mm}
- .sp-meta span{font-size:8.5pt;color:#52647a}
- .sp-meta strong{font-size:10pt}
+ .sp-head{display:flex;align-items:center;justify-content:space-between;gap:8mm;border-bottom:3px solid #203c5d;padding-bottom:4mm;margin-bottom:5mm}
+ .sp-brand{display:flex;align-items:center;gap:3mm;font-size:19pt;font-weight:800;letter-spacing:.5px;color:#203c5d}
+ .sp-brand img{width:13mm;height:13mm;object-fit:contain;flex:none}
+ .sp-brand small{display:block;font-size:9.5pt;font-weight:400;letter-spacing:0;color:#52647a;margin-top:1mm}
+ .sp-date{text-align:right;font-size:10pt;color:#52647a;line-height:1.4}
+ .salary-print-sheet h1{font-size:24pt;font-weight:750;letter-spacing:-.45pt;line-height:1.13;margin:0 0 2mm;color:#14243a}
+ .sp-sub{font-size:11.5pt;color:#52647a;margin-bottom:4mm}
+ .sp-meta{display:grid;grid-template-columns:1fr 1fr;gap:2.5mm 6mm;border:1px solid #aebed0;border-left:3px solid #203c5d;border-radius:2mm;padding:3mm 4mm;margin-bottom:5mm;background:#f6f8fb;break-inside:avoid}
+ .sp-meta div{display:flex;flex-direction:column;gap:.6mm}
+ .sp-meta span{font-size:9.5pt;color:#52647a}
+ .sp-meta strong{font-size:11pt}
  .sp-section{break-inside:avoid;margin:0 0 4mm}
- .salary-print-sheet h2{font-size:12pt;color:#244a70;margin:0 0 2mm}
- .sp-table{width:100%;border-collapse:collapse;font-size:10pt;font-variant-numeric:tabular-nums}
- .sp-table th,.sp-table td{padding:1.7mm 3mm;border-bottom:1px solid #d9e1e9;text-align:left}
- .sp-table th{font-size:9pt;background:#edf3f8;color:#244a70}
+ .salary-print-sheet h2{font-size:13.5pt;font-weight:750;color:#203c5d;margin:0 0 2mm;break-after:avoid}
+ .sp-table{width:100%;border-collapse:collapse;font-size:11.5pt;line-height:1.2;font-variant-numeric:tabular-nums}
+ .sp-table th,.sp-table td{padding:2.1mm 3mm;border-bottom:1px solid #d6dee7;text-align:left}
+ .sp-table th{font-size:10pt;background:#e7edf4;color:#203c5d;border-top:1px solid #aebed0;border-bottom:1px solid #aebed0}
  .sp-table th:last-child,.sp-table td:last-child{text-align:right;white-space:nowrap}
- .sp-table .sp-total td{font-weight:700;border-top:1px solid #a8bacb;background:#f2f6fa}
+ .sp-table:not(.sp-writ .sp-table) td:last-child{font-weight:600}
+ .sp-table .sp-total td{font-weight:700;border-top:1px solid #9dafc3;background:#eef2f7}
  .sp-table .sp-context td{color:#52647a}
- .sp-pay{display:flex;justify-content:space-between;align-items:center;gap:4mm;border:2px solid #244a70;border-radius:2mm;padding:4mm;margin:1mm 0 4mm;break-inside:avoid}
- .sp-pay span{font-weight:700;font-size:11pt}
- .sp-pay strong{font-size:21pt;color:#244a70;white-space:nowrap;font-variant-numeric:tabular-nums}
- .sp-note{font-size:8pt;line-height:1.35;color:#52647a;border-top:1px solid #d9e1e9;padding-top:3mm}
- .sp-warning{font-size:9pt;color:#a23c21;margin:0 0 3mm}
+ .sp-pay{display:flex;justify-content:space-between;align-items:center;gap:5mm;border:2px solid #203c5d;border-left:5px solid #203c5d;border-radius:2mm;background:#eef3f8;padding:4mm 5mm;margin:1mm 0 4mm;break-inside:avoid}
+ .sp-pay span{font-weight:700;font-size:12pt;max-width:55%}
+ .sp-pay strong{font-size:26pt;color:#203c5d;white-space:nowrap;font-variant-numeric:tabular-nums}
+ .sp-note{font-size:9pt;line-height:1.35;color:#52647a;border-top:1px solid #b5c2d0;padding-top:3mm;break-inside:avoid}
+ .sp-warning{font-size:10pt;color:#8b3926;margin:0 0 3mm}
+ .sp-warning:empty{display:none}
+ .sp-writ .sp-table{font-size:10pt;table-layout:auto}
+ .sp-writ .sp-table th:not(:first-child),.sp-writ .sp-table td:not(:first-child){text-align:right;white-space:nowrap}
+ .sp-writ .sp-table th,.sp-writ .sp-table td{padding:1.8mm 2mm}
+ .sp-writ .sp-table thead{display:table-header-group}
+ .sp-writ tr{break-inside:avoid}
+ .salary-print-sheet.sp-has-writs .sp-table{font-size:10.5pt}
+ .salary-print-sheet.sp-has-writs .sp-table td,.salary-print-sheet.sp-has-writs .sp-table th{padding-top:1.45mm;padding-bottom:1.45mm}
+ .salary-print-sheet.sp-has-writs .sp-meta{margin-bottom:3mm;padding-top:2mm;padding-bottom:2mm}
+ .salary-print-sheet.sp-has-writs .sp-section{margin-bottom:3mm}
+ .salary-print-sheet.sp-has-writs .sp-writ .sp-table{font-size:9.5pt}
  .salary-print-sheet.sp-invalid .sp-section,.salary-print-sheet.sp-invalid .sp-pay,.salary-print-sheet.sp-invalid .sp-meta{display:none}
 }
 `;
@@ -138,7 +151,7 @@ document.head.appendChild(printStyle);
 const printSheet=document.createElement("article");
 printSheet.className="salary-print-sheet";
 printSheet.innerHTML=`
-<div class="sp-head"><div class="sp-brand">STOLDOM.SITE<small>Бухгалтерские инструменты</small></div><div class="sp-date">Республика Казахстан<br>Дата формирования: <span data-print="date"></span></div></div>
+<div class="sp-head"><div class="sp-brand"><img src="/stoldom-people-logo.webp?v=7" alt=""><div>STOLDOM.SITE<small>Бухгалтерские инструменты</small></div></div><div class="sp-date">Республика Казахстан<br>Дата формирования: <span data-print="date"></span></div></div>
 <h1>Расчёт заработной платы</h1><div class="sp-sub">Расчётный период: <strong data-print="period"></strong></div>
 <div class="sp-meta">
 <div><span>Работодатель / налоговый режим</span><strong data-print="regime"></strong></div>
@@ -173,6 +186,7 @@ printSheet.innerHTML=`
 document.body.appendChild(printSheet);
 function renderWritPrint(valid){
  const ws=printSheet.querySelector(".sp-writ"),tbody=ws.querySelector("tbody");ws.hidden=!valid||!writCalc.rows.length;tbody.replaceChildren();
+ printSheet.classList.toggle("sp-has-writs",!ws.hidden);
  if(ws.hidden)return;
  const add=(values,total=false)=>{const tr=document.createElement("tr");if(total)tr.className="sp-total";values.forEach(v=>{const td=document.createElement("td");td.textContent=v;tr.appendChild(td);});tbody.appendChild(tr);};
  writCalc.rows.forEach(d=>add([d.name+" · "+d.category,money(d.request),money(d.paid),d.remaining===null?"—":money(d.remaining)]));
