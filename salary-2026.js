@@ -53,17 +53,34 @@ function clearResult(){
  document.querySelectorAll("[data-result]").forEach(el=>el.textContent="—");
  $("print").disabled=true;
 }
+function writNotice(net,wr,balance,format){
+ const cap=Math.floor(Math.max(0,Math.round(net*100))/2)/100;
+ const limited=wr.rows.some(d=>d.paid<d.request), multiple=wr.rows.length>1;
+ const error=balance<0;
+ const messages=[];
+ if(error)messages.push("Аванс превышает остаток после взысканий. Проверьте данные.");
+ if(limited||multiple){
+  messages.push(limited&&wr.total===cap?"Достигнут общий лимит удержаний — 50%.":limited?"Удержания ограничены допустимым размером или очередностью.":"Несколько исполнительных документов.");
+  messages.push("Общий предел 50%: "+format(cap)+" · Фактически удержано: "+format(wr.total)+".");
+  if(limited)messages.push("При обычных взысканиях дополнительно учитывается прожиточный минимум.");
+ }
+ if(wr.review)messages.push("Смешанные требования одной очереди: распределение предварительное, согласуйте его с ЧСИ.");
+ else if(multiple)messages.push("Сверьте очерёдность и распределение с постановлениями ЧСИ.");
+ return {text:messages.join("\n"),kind:error?"error":messages.length?"info":""};
+}
+function setStatus(message,kind=""){const el=$("status");el.textContent=message;el.dataset.kind=kind;}
 function recalc(){
 try{
  const missing=[$("regime"),$("period"),$("gross"),$("deduction"),$("opvr")].some(el=>el.type!=="checkbox"&&el.value==="");
- if(missing){clearResult();$("status").textContent="";return;}
+ if(missing){clearResult();setStatus("");return;}
  const result=payroll2026({gross:$("gross").valueAsNumber,prior:optionalAmount("prior"),deduction:flag("deduction"),regime:$("regime").value,opvr:flag("opvr"),advance:optionalAmount("advance")});
  const wr=readWrits(result.net);
  result.balance=Math.round((result.balance-wr.total)*100)/100;
  for(const [key,value] of Object.entries(result)){const el=document.querySelector('[data-result="'+key+'"]');if(el)el.textContent=money(value);}
- $("status").textContent=[result.balance<0?"Аванс превышает остаток после взысканий. Проверьте данные.":"",wr.rows.some(d=>d.paid<d.request)?"Удержание ограничено законом или очередностью.":"",wr.review?"Смешанные требования одной очереди с разными ограничениями ПМ: предварительный расчёт, согласуйте распределение с ЧСИ.":"",wr.rows.length>1?"При нескольких производствах сверяйте очередность и распределение с ЧСИ.":""].filter(Boolean).join(" ");
+ const notice=writNotice(result.net,wr,result.balance,money);
+ setStatus(notice.text,notice.kind);
  $("print").disabled=false;
-}catch(e){clearResult();$("status").textContent=e.message;}
+}catch(e){clearResult();setStatus(e.message,"error");}
 }
 function initWritUI(){
  const root=document.createElement("div");
@@ -72,6 +89,7 @@ function initWritUI(){
  $("payroll").insertBefore(root,$("payroll").querySelector('button[type="submit"]'));
  const style=document.createElement("style");
  style.textContent=".writ-root{display:grid;gap:8px}.writ-box{border:1px solid #dce5ee;border-radius:10px;padding:10px;background:#f8fafc}.writ-box summary{cursor:pointer;font-weight:700;color:#173e69}.writ-box[open] summary{margin-bottom:10px}.writ-row{background:white;border:1px solid #dce5ee;border-radius:8px;padding:10px;display:grid;gap:8px;margin-bottom:8px}.writ-row label{font-size:13px;display:grid;gap:4px}.writ-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}.writ-row button{justify-self:end;padding:5px 9px;font-size:12px}.writ-output{font-size:12px;color:#244a70;overflow-wrap:anywhere}.writ-root small{font-size:12px}.writ-result{margin:0 0 12px;padding:9px 0;border-bottom:1px solid #dce5ee}.writ-result[hidden],.sp-writ[hidden]{display:none!important}.sp-writ{break-inside:auto!important}.sp-writ tr{break-inside:avoid}.sp-writ td{overflow-wrap:anywhere}@media(max-width:460px){.writ-grid{grid-template-columns:1fr}}";
+ style.textContent += '@media screen{#status[data-kind="info"]:not(:empty){position:relative;padding:9px 10px 9px 32px;background:#fffaf0;border:1px solid #eadab0;border-radius:8px;color:#70531a;white-space:pre-line;font-size:12px;line-height:1.45}#status[data-kind="info"]:not(:empty)::before{content:"i";position:absolute;left:10px;top:10px;width:15px;height:15px;border:1px solid currentColor;border-radius:50%;text-align:center;line-height:14px;font-size:11px;font-weight:700}#status[data-kind="error"]:not(:empty){color:#a23c21;white-space:pre-line}}';
  document.head.appendChild(style);
  const display=document.createElement("div");display.className="writ-result";display.hidden=true;document.querySelector(".summary").after(display);
  const add=type=>{
@@ -217,6 +235,7 @@ function prepareSalaryPrint(){
  set("advance",valid?money(optionalAmount("advance")):"—");
  document.querySelectorAll("[data-result]").forEach(el=>set(el.dataset.result,el.textContent));
  renderWritPrint(valid);
+ printSheet.querySelector(".sp-warning").style.color=$("status").dataset.kind==="info"?"#52647a":"#8b3926";
  set("warning",valid?$("status").textContent:"Расчёт не выполнен. "+($("status").textContent||"Заполните обязательные параметры."));
 }
 window.addEventListener("beforeprint",prepareSalaryPrint);
