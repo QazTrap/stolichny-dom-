@@ -44,15 +44,26 @@ if(typeof module!=="undefined"){module.exports=payroll2026;module.exports.alloca
 if(typeof document!=="undefined"){
 const $=id=>document.getElementById(id);
 const money=n=>new Intl.NumberFormat("ru-KZ",{minimumFractionDigits:2,maximumFractionDigits:2}).format(n)+" ₸";
+const flag=id=>$(id).tagName==="SELECT"?$(id).value==="yes":$(id).checked;
+const optionalAmount=id=>$(id).value===""?0:$(id).valueAsNumber;
+function clearResult(){
+ writUI.display.hidden=true;
+ writCalc={total:0,rows:[],review:false};
+ writUI.root.querySelectorAll(".writ-output").forEach(el=>el.textContent="");
+ document.querySelectorAll("[data-result]").forEach(el=>el.textContent="—");
+ $("print").disabled=true;
+}
 function recalc(){
 try{
- const result=payroll2026({gross:$("gross").valueAsNumber,prior:$("prior").valueAsNumber,deduction:$("deduction").checked,regime:$("regime").value,opvr:$("opvr").checked,advance:$("advance").valueAsNumber});
+ const missing=[$("regime"),$("period"),$("gross"),$("deduction"),$("opvr")].some(el=>el.type!=="checkbox"&&el.value==="");
+ if(missing){clearResult();$("status").textContent="";return;}
+ const result=payroll2026({gross:$("gross").valueAsNumber,prior:optionalAmount("prior"),deduction:flag("deduction"),regime:$("regime").value,opvr:flag("opvr"),advance:optionalAmount("advance")});
  const wr=readWrits(result.net);
  result.balance=Math.round((result.balance-wr.total)*100)/100;
  for(const [key,value] of Object.entries(result)){const el=document.querySelector('[data-result="'+key+'"]');if(el)el.textContent=money(value);}
  $("status").textContent=[result.balance<0?"Аванс превышает остаток после взысканий. Проверьте данные.":"",wr.rows.some(d=>d.paid<d.request)?"Удержание ограничено законом или очередностью.":"",wr.review?"Смешанные требования одной очереди с разными ограничениями ПМ: предварительный расчёт, согласуйте распределение с ЧСИ.":"",wr.rows.length>1?"При нескольких производствах сверяйте очередность и распределение с ЧСИ.":""].filter(Boolean).join(" ");
  $("print").disabled=false;
-}catch(e){writUI.display.hidden=true;writCalc={total:0,rows:[],review:false};writUI.root.querySelectorAll(".writ-output").forEach(el=>el.textContent="");document.querySelectorAll("[data-result]").forEach(el=>el.textContent="—");$("status").textContent=e.message;$("print").disabled=true;}
+}catch(e){clearResult();$("status").textContent=e.message;}
 }
 function initWritUI(){
  const root=document.createElement("div");
@@ -200,19 +211,31 @@ function prepareSalaryPrint(){
  set("date",new Intl.DateTimeFormat("ru-KZ",{day:"2-digit",month:"2-digit",year:"numeric"}).format(new Date()));
  set("period",$("period").selectedOptions[0].textContent+" 2026");
  set("regime",$("regime").selectedOptions[0].textContent);
- set("deduction",$("deduction").checked?"Применяется (129 750 ₸)":"Не применяется");
- set("opvrFlag",$("opvr").checked?"Применяется":"Не применяется");
- set("prior",valid?money($("prior").valueAsNumber):"—");
- set("advance",valid?money($("advance").valueAsNumber):"—");
+ set("deduction",flag("deduction")?"Применяется (129 750 ₸)":"Не применяется");
+ set("opvrFlag",flag("opvr")?"Применяется":"Не применяется");
+ set("prior",valid?money(optionalAmount("prior")):"—");
+ set("advance",valid?money(optionalAmount("advance")):"—");
  document.querySelectorAll("[data-result]").forEach(el=>set(el.dataset.result,el.textContent));
  renderWritPrint(valid);
- set("warning",valid?$("status").textContent:"Расчёт не выполнен: "+$("status").textContent);
+ set("warning",valid?$("status").textContent:"Расчёт не выполнен. "+($("status").textContent||"Заполните обязательные параметры."));
 }
 window.addEventListener("beforeprint",prepareSalaryPrint);
 
 $("print").addEventListener("click",()=>{prepareSalaryPrint();if(!$("print").disabled)window.print();});
 document.querySelector('[data-result="balance"]').parentElement.firstChild.textContent="Остаток к выплате после удержаний и аванса";
-const month=new Date().getMonth()+1;
-$("period").value=String(month);
-recalc();
+const reset=document.getElementById("resetPayroll");
+function resetPayroll(){
+ $("payroll").reset();
+ writUI.root.querySelectorAll(".writ-row").forEach(el=>el.remove());
+ writUI.root.querySelectorAll("details").forEach(el=>el.open=false);
+ recalc();
+}
+if(reset){
+ reset.addEventListener("click",resetPayroll);
+ resetPayroll();
+ window.addEventListener("pageshow",event=>{if(event.persisted)resetPayroll();});
+}else{
+ $("period").value=String(new Date().getMonth()+1);
+ recalc();
+}
 }
