@@ -1055,8 +1055,8 @@ window.addEventListener("pageshow",()=>{if(document.activeElement!==field){field
 
 <style>
 #stContracts{width:min(660px,calc(100vw - 24px));max-height:90dvh;overflow:auto;border:1px solid #dce6f2;border-radius:20px;padding:20px;background:#fff;color:#142640;box-sizing:border-box;box-shadow:0 20px 65px #14264026}
-#stContracts .ct-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding-bottom:14px;border-bottom:1px solid #e4eaf3}
-#stContracts .ct-brand{font-size:21px;font-weight:800;color:#254674;letter-spacing:.4px}#stContracts .ct-title{font-size:18px;font-weight:700;margin:16px 0 12px}
+#stContracts .ct-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding-bottom:10px;border-bottom:1px solid #e4eaf3}
+#stContracts .ct-brand{font-size:21px;font-weight:800;color:#254674;letter-spacing:.4px}#stContracts .ct-title{display:flex;align-items:center;gap:8px;font-size:18px;font-weight:700;margin:12px 0}#stContracts .ct-title svg{flex:none;color:#334563}#stContracts #ctClose{display:grid;place-items:center;flex:0 0 32px;width:32px;height:32px;min-width:32px;min-height:32px;margin:0;padding:0;border:1px solid #dce5ef;border-radius:8px;background:#f6f8fb;color:#526784;cursor:pointer;box-shadow:none}#stContracts #ctClose:hover{background:#eaf0f7;color:#142640}#stContracts #ctClose:focus-visible{outline:2px solid #1478e8;outline-offset:2px}
 #stContracts .ct-tabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border:1px solid #dce5ef;border-radius:12px;background:#f2f5fa;margin-bottom:16px}
 #stContracts .ct-tabs button{border:0;border-radius:8px;background:transparent;color:#526784;font:inherit;font-weight:600;padding:10px 5px;cursor:pointer}#stContracts .ct-tabs button[aria-selected=true]{background:#fff;color:#234c82;box-shadow:0 1px 5px #173a6a18}
 #ctFields,#ctExtraFields{display:grid;grid-template-columns:1fr 1fr;gap:10px 12px}#stContracts label{display:grid;gap:5px;font-size:12px;color:#41536b;font-weight:500;min-width:0}
@@ -1084,8 +1084,8 @@ window.addEventListener("pageshow",()=>{if(document.activeElement!==field){field
 
 </style>
 <dialog id="stContracts">
-<div class="ct-head"><span class="ct-brand">STOLDOM</span><button type="button" class="btn outline" id="ctClose" aria-label="Закрыть">Закрыть</button></div>
-<div class="ct-title">▤ Договоры</div><select id="ctType" hidden><option value="labor">Трудовой договор</option><option value="rent">Договор аренды</option></select>
+<div class="ct-head"><span class="ct-brand">STOLDOM</span><button type="button" id="ctClose" aria-label="Закрыть" title="Закрыть"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+<div class="ct-title"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 3h9l4 4v14H6zM14 3v5h5M9 12h7M9 16h7"/></svg><span>Договоры</span></div><select id="ctType" hidden><option value="labor">Трудовой договор</option><option value="rent">Договор аренды</option></select>
 <div class="ct-tabs" role="tablist" aria-label="Вид договора"><button type="button" role="tab" data-ct-type="labor" aria-selected="true">Трудовой договор</button><button type="button" role="tab" data-ct-type="rent" aria-selected="false">Договор аренды</button></div>
 <div id="ctFields"></div>
 <details id="ctExtra"><summary>Дополнительные реквизиты и условия</summary><div id="ctExtraFields"></div></details>
