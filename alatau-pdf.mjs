@@ -1,4 +1,4 @@
-const headers=["Дата операции","№ документа","Дебет","Кредит","КНП","Назначение платежа","Контрагент","БИН/ИИН контрагента"];
+const headers=["Дата операции","№ документа","Дебет","Кредит","КНП","Назначение платежа","Контрагент","БИН/ИИН контрагента","ИИК контрагента"];
 const layoutError=()=>new Error("Не удалось распознать таблицу Alatau City Bank. Загрузите текстовый PDF стандартной выписки или Excel.");
 export function parseAlatauPages(pages,C){
   const first=pages[0]||[];
@@ -69,7 +69,7 @@ export function parseAlatauPages(pages,C){
     for(const {x,s} of items){
       if(x<60&&/^ИТОГО/i.test(s))break;
       if(x<60&&/^\d{2}\.\d{2}\.\d{4}$/.test(s)){
-        row=[s,"","","","","","",""];
+        row=[s,"","","","","","","",""];
         rows.push(row);
         continue;
       }
@@ -81,7 +81,13 @@ export function parseAlatauPages(pages,C){
       else if(x>=386&&x<508)row[5]+=(row[5]?" ":"")+s;
       else if(x>=508&&x<601)row[6]+=(row[6]?" ":"")+s;
       else if(x>=601&&x<663)row[7]+=s;
+      // Rightmost account column. Ignore BIC and never infer an IBAN from the header.
+      else if(x>=710)row[8]+=s;
     }
+  }
+  for(const row of rows.slice(1)){
+    const iban=row[8].replace(/[\s\u200b-\u200d\ufeff]/g,"").toUpperCase();
+    row[8]=/^KZ\d{2}[A-Z0-9]{16}$/.test(iban)&&iban!==company.account?iban:"";
   }
   const operations=C.parseRows(rows,"Alatau City Bank");
   const totals=C.totals(operations);
