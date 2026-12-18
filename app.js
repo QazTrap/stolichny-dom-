@@ -1487,6 +1487,67 @@
     }
     function clearKgdSession(){kgdSession=null;accessInput.value="";try{localStorage.removeItem(sessionKey);}catch{}updateKgdAuth();}
     signOut.addEventListener("click",()=>{lookupSequence++;clearKgdSession();lookupResults.replaceChildren();lookupStatus.textContent="Вы вышли из КГД.";});
+const lanEncoder=new TextEncoder(),lanDecoder=new TextDecoder();
+function lanB64(a){let s="";for(let i=0;i<a.length;i+=8192)s+=String.fromCharCode(...a.subarray(i,i+8192));return btoa(s)}
+function lanUnB64(s){return Uint8Array.from(atob(s),c=>c.charCodeAt(0))}
+async function lanCryptoKey(secret,label){
+ if(!/^[a-f0-9]{64}$/i.test(secret))throw Error("Ключ подключения должен содержать 64 шестнадцатеричных символа.");
+ const raw=Uint8Array.from(secret.match(/../g),x=>parseInt(x,16)),suffix=lanEncoder.encode("stoldom-kgd-v1/"+label),bytes=new Uint8Array(raw.length+suffix.length);bytes.set(raw);bytes.set(suffix,raw.length);
+ return crypto.subtle.importKey("raw",await crypto.subtle.digest("SHA-256",bytes),"AES-GCM",false,["encrypt","decrypt"]);
+}
+async function localRpc(op,payload={},cfg){
+ if(!cfg)throw Error("Local Server не подключён.");
+ if(!window.isSecureContext||!globalThis.crypto?.subtle)throw Error("Откройте STOLDOM через HTTPS в Chrome.");
+ const address="http://127.0.0.1:18766",rid=Array.from(crypto.getRandomValues(new Uint8Array(16)),x=>x.toString(16).padStart(2,"0")).join(""),iv=crypto.getRandomValues(new Uint8Array(12));
+ const [reqKey,resKey]=await Promise.all([lanCryptoKey(cfg.key,"request"),lanCryptoKey(cfg.key,"response")]);
+ const data=await crypto.subtle.encrypt({name:"AES-GCM",iv,additionalData:lanEncoder.encode("stoldom-kgd-v1/request")},reqKey,lanEncoder.encode(JSON.stringify({op,rid,ts:Date.now(),...payload})));
+ let r;try{r=await fetch(address+"/kgd",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({iv:lanB64(iv),data:lanB64(new Uint8Array(data))}),cache:"no-store",credentials:"omit",redirect:"error",targetAddressSpace:address.startsWith("http://127.")?"loopback":"local",signal:AbortSignal.timeout(op==="ping"?4000:31000)})}catch{throw Error("Нет связи с локальным сервером. Проверьте START.cmd, адрес, брандмауэр и разрешение Chrome на локальную сеть.")}
+ if(r.status===401)throw Error("Ключ подключения неверен или время компьютеров существенно различается.");
+ if(!r.ok)throw Error("Локальный сервер отклонил запрос ("+r.status+").");
+ const envelope=await r.json();let response;try{response=JSON.parse(lanDecoder.decode(await crypto.subtle.decrypt({name:"AES-GCM",iv:lanUnB64(envelope.iv),additionalData:lanEncoder.encode("stoldom-kgd-v1/response")},resKey,lanUnB64(envelope.data))))}catch{throw Error("Не удалось подтвердить ответ локального сервера.")}
+ if(response.rid!==rid)throw Error("Получен ответ на другой запрос.");
+ if(!response.ok)throw Object.assign(Error(response.error||"Ошибка Local Server."),{localServiceError:true});return response;
+}
+    const localKeyName="stoldom.kgd.loopback.v1";
+    let localKey="";
+    try{localKey=localStorage.getItem(localKeyName)||""}catch{}
+    const localPanel=document.createElement("details");
+    localPanel.className="muted";
+    localPanel.innerHTML='<summary style="cursor:pointer">Local Server</summary><p>Введите ключ подключения из окна START.cmd. Токен КГД сюда не вставляйте.</p><div style="display:flex;flex-wrap:wrap;gap:6px"><input type="password" autocomplete="off" aria-label="Ключ подключения Local Server" placeholder="Ключ подключения" style="flex:1;min-width:140px"><button type="button">Подключить</button><button type="button">Отключить</button></div><p role="status"></p>';
+    lookupStatus.after(localPanel);
+    const localInput=localPanel.querySelector("input"),[connect,disconnect]=localPanel.querySelectorAll("button"),note=localPanel.querySelector("[role=status]");
+    function localState(){
+      localPanel.querySelector("summary").textContent=localKey?"Local Server · настроен":"Local Server";
+      disconnect.hidden=!localKey;
+      note.textContent=localKey?"Сначала с этого ПК. Если нет связи с модулем, запрос уйдёт через Railway.":"";
+    }
+    localState();
+    connect.onclick=async()=>{
+      connect.disabled=true;
+      const key=localInput.value.trim()||localKey;
+      localInput.value="";
+      try{
+        if(!/^[a-f0-9]{64}$/i.test(key))throw Error("Нужен ключ из окна START.cmd (64 символа).");
+        await localRpc("ping",{},{key});
+        localStorage.setItem(localKeyName,key);localKey=key;localState();
+        note.textContent="Local Server подключён. Можно искать контрагента.";
+      }catch(e){note.textContent=e.message}finally{connect.disabled=false}
+    };
+    disconnect.onclick=()=>{localKey="";localInput.value="";localStorage.removeItem(localKeyName);localState()};
+    localInput.onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();connect.click()}};
+    async function searchKgdLocal(xin,key){
+      if(localKey){
+        try{
+          const result=await localRpc("lookup",{xin},{key:localKey});
+          return {response:{status:200,ok:true},payload:result,via:"Local Server"};
+        }catch(e){
+          if(e.localServiceError)throw e;
+          note.textContent=e.message;localPanel.open=true;
+        }
+      }
+      const response=await kgdFetch("counterparty",key,{xin});
+      return {response,payload:await response.json(),via:localKey?"Railway":""};
+    }
     async function kgdFetch(route,key,body){
       return fetch(apiBase+route,{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+key},body:JSON.stringify(body||{}),signal:AbortSignal.timeout(32000),credentials:"omit",cache:"no-store"});
     }
@@ -1515,8 +1576,7 @@
           try{if(save)localStorage.setItem(sessionKey,JSON.stringify(kgdSession));else localStorage.removeItem(sessionKey);}catch{}
           updateKgdAuth();
         }
-        const response=await kgdFetch("counterparty",kgdSession.session,{xin});
-        const payload=await response.json();
+        const {response,payload,via}=await searchKgdLocal(xin,kgdSession.session);
         if(sequence!==lookupSequence||!lookupDialog.open)return;
         if(response.status===401){clearKgdSession();throw Error("Сессия завершена. Введите код доступа.");}
         if(!response.ok||!payload.ok)throw Error(payload.error||"Не удалось получить сведения КГД.");
@@ -1575,7 +1635,7 @@
           const url=window.KgdBrand?.link(d.xin);
           if(url){const a=document.createElement("a");a.className="kgd-qr";a.href=url;a.target="_blank";a.rel="noopener noreferrer";a.append(window.KgdBrand.qrCanvas(d.xin));const caption=document.createElement("span");caption.textContent="Открыть карточку";a.append(caption);footer.append(a);}
         }catch(err){console.warn("QR unavailable");}
-        card.append(footer);lookupResults.append(card);lookupStatus.textContent="Официальные сведения КГД";lookupDialog.scrollTop=0;
+        card.append(footer);lookupResults.append(card);lookupStatus.textContent="Официальные сведения КГД"+(via?" · "+via:"");lookupDialog.scrollTop=0;
       }catch(err){if(sequence===lookupSequence&&lookupDialog.open)lookupStatus.textContent=err.name==="TimeoutError"?"КГД не ответил вовремя.":(err.message==="Failed to fetch"?"Сервер КГД недоступен.":err.message);}
     }
     function findCounterparties(){
