@@ -1526,35 +1526,73 @@ async function localRpc(op,payload={},cfg){
     const localKeyName="stoldom.kgd.loopback.v1";
     let localKey="";
     try{localKey=localStorage.getItem(localKeyName)||""}catch{}
-    const localPanel=document.createElement("details");
-    localPanel.className="muted";
-    localPanel.innerHTML='<summary style="cursor:pointer">Local Server</summary><p><button type="button" data-probe>Проверить связь</button> Ключ для проверки не нужен.</p><p>Для подключения нужен ключ из окна модуля, не токен КГД.</p><div style="display:flex;flex-wrap:wrap;gap:6px"><input type="password" autocomplete="off" aria-label="Ключ подключения Local Server" placeholder="Ключ подключения" style="flex:1;min-width:140px"><button type="button">Подключить</button><button type="button">Отключить</button></div><p role="status"></p>';
-    lookupStatus.after(localPanel);
-    const localInput=localPanel.querySelector("input"),[probe,connect,disconnect]=localPanel.querySelectorAll("button"),note=localPanel.querySelector("[role=status]");
+    const settings=document.createElement("button");
+    settings.type="button";settings.className="btn outline";
+    settings.title="Настройки администратора";settings.setAttribute("aria-label",settings.title);
+    settings.style.cssText="padding:6px;width:34px;height:34px;justify-content:center";
+    settings.innerHTML='<svg class="ui-icon" aria-hidden="true"><use href="#ic-settings"></use></svg>';
+    const localPanel=document.createElement("dialog");
+    localPanel.setAttribute("aria-labelledby","kgdSettingsTitle");
+    localPanel.style.cssText="width:min(92vw,440px);border:1px solid #dae3ef;border-radius:16px;padding:22px;color:#102044";
+    localPanel.innerHTML=`<div style="display:grid;gap:14px">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px"><strong id="kgdSettingsTitle" style="font-size:18px">Настройки администратора</strong><button class="btn outline" type="button" aria-label="Закрыть" data-close style="padding:4px 10px">×</button></div>
+      <strong data-state></strong>
+      <label style="font-size:13px">Ключ подключения Local Server
+      <input type="password" autocomplete="off" style="display:block;margin-top:6px;width:100%;box-sizing:border-box;border:1px solid #cbd5e1;border-radius:8px;padding:11px" placeholder="64 символа"></label>
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary" type="button" data-connect>Подключить</button><button class="btn outline" type="button" data-probe>Проверить связь</button><button class="btn outline" type="button" data-disconnect>Отключить</button></div>
+      <div role="status" class="muted" style="font-size:13px"></div></div>`;
+    document.body.append(localPanel);
+    const pickLocal=q=>localPanel.querySelector(q);
+    const localInput=pickLocal("input"),probe=pickLocal("[data-probe]"),connect=pickLocal("[data-connect]"),disconnect=pickLocal("[data-disconnect]"),note=pickLocal("[role=status]");
     function localState(){
-      localPanel.querySelector("summary").textContent=localKey?"Local Server · настроен":"Local Server";
-      disconnect.hidden=!localKey;
-      note.textContent=localKey?"Сначала с этого ПК. Если нет связи с модулем, запрос уйдёт через Railway.":"";
+      pickLocal("[data-state]").textContent=localKey?"КГД · Local Server настроен":"КГД · Local Server";
+      disconnect.hidden=!localKey;disconnect.style.display=localKey?"":"none";
+      localInput.placeholder=localKey?"Ключ сохранён на этом ПК":"64 символа";
+      connect.textContent=localKey?"Проверить ключ":"Подключить";
+      note.textContent=localKey?"При недоступности модуля поиск продолжится через сервер сайта.":"Используйте ключ из окна модуля, а не токен КГД.";
     }
-    localState();
+    function syncKgdSettings(){
+      const active=!!exportSessionToken();
+      settings.hidden=!active;settings.style.display=active?"inline-flex":"none";
+      if(!active&&localPanel.open)localPanel.close();
+    }
+    $("edsLoginOpen")?.before(settings);
+    window.addEventListener("stoldom:auth-changed",syncKgdSettings);
+    window.addEventListener("storage",e=>{
+      if(e.key===localKeyName||e.key===null){localKey=e.newValue||"";localState()}
+      syncKgdSettings();
+    });
+    settings.onclick=async()=>{
+      const token=exportSessionToken();
+      if(!token)return;
+      settings.disabled=true;
+      try{
+        await verifyExportAccess(token);
+        localState();localPanel.showModal();
+      }catch{alert("Не удалось подтвердить доступ администратора. Проверьте вход в STOLDOM.SITE.")}
+      finally{settings.disabled=false}
+    };
+    pickLocal("[data-close]").onclick=()=>localPanel.close();
+    localPanel.addEventListener("close",()=>{localInput.value=""});
+    localInput.oninput=()=>{connect.textContent=localKey&&!localInput.value.trim()?"Проверить ключ":"Подключить"};
+    syncKgdSettings();localState();
     probe.onclick=async()=>{
       probe.disabled=connect.disabled=true;
-      lookupStatus.textContent="";
       note.textContent="Проверяю связь с этим ПК… Если Chrome спросит, разрешите доступ.";
       try{
         await localRpc("ping",{},{key:"00".repeat(32),probe:true});
-        note.textContent="Модуль отвечает. "+(localKey?"Нажмите «Подключить» для проверки ключа.":"Вставьте ключ из окна модуля и нажмите «Подключить».");
+        note.textContent="Модуль отвечает. "+(localKey?"Нажмите «Проверить ключ».":"Вставьте ключ из окна модуля и нажмите «Подключить».");
       }catch(e){note.textContent=e.message}finally{probe.disabled=connect.disabled=false}
     };
     connect.onclick=async()=>{
       connect.disabled=true;
       const key=localInput.value.trim()||localKey;
       probe.disabled=disconnect.disabled=true;
-      lookupStatus.textContent="";
       note.textContent="Подключаюсь… Если Chrome спросит, разрешите доступ к этому ПК.";
       try{
-        if(!/^[a-f0-9]{64}$/i.test(key))throw Error("Нужен ключ из окна START.cmd (64 символа).");
+        if(!/^[a-f0-9]{64}$/i.test(key))throw Error("Нужен ключ из окна модуля (64 символа).");
         await localRpc("ping",{},{key});
+        if(!localPanel.open||!exportSessionToken())return;
         localStorage.setItem(localKeyName,key);localInput.value="";localKey=key;localState();
         note.textContent="Local Server подключён. Можно искать контрагента.";
       }catch(e){note.textContent=e.message}finally{probe.disabled=disconnect.disabled=connect.disabled=false}
@@ -1567,8 +1605,8 @@ async function localRpc(op,payload={},cfg){
           const result=await localRpc("lookup",{xin},{key:localKey});
           return {response:{status:200,ok:true},payload:result,via:"Local Server"};
         }catch(e){
-          if(e.localServiceError)throw e;
-          note.textContent=e.message;localPanel.open=true;
+          if(e.localServiceError)throw Error(e.message.replace("КГД через Local Server","КГД"));
+          note.textContent=e.message;
         }
       }
       const response=await kgdFetch("counterparty",key,{xin});
@@ -1602,7 +1640,7 @@ async function localRpc(op,payload={},cfg){
           try{if(save)localStorage.setItem(sessionKey,JSON.stringify(kgdSession));else localStorage.removeItem(sessionKey);}catch{}
           updateKgdAuth();
         }
-        const {response,payload,via}=await searchKgdLocal(xin,kgdSession.session);
+        const {response,payload}=await searchKgdLocal(xin,kgdSession.session);
         if(sequence!==lookupSequence||!lookupDialog.open)return;
         if(response.status===401){clearKgdSession();throw Error("Сессия завершена. Введите код доступа.");}
         if(!response.ok||!payload.ok)throw Error(payload.error||"Не удалось получить сведения КГД.");
@@ -1661,7 +1699,7 @@ async function localRpc(op,payload={},cfg){
           const url=window.KgdBrand?.link(d.xin);
           if(url){const a=document.createElement("a");a.className="kgd-qr";a.href=url;a.target="_blank";a.rel="noopener noreferrer";a.append(window.KgdBrand.qrCanvas(d.xin));const caption=document.createElement("span");caption.textContent="Открыть карточку";a.append(caption);footer.append(a);}
         }catch(err){console.warn("QR unavailable");}
-        card.append(footer);lookupResults.append(card);lookupStatus.textContent="Официальные сведения КГД"+(via?" · "+via:"");lookupDialog.scrollTop=0;
+        card.append(footer);lookupResults.append(card);lookupStatus.textContent="Официальные сведения КГД";lookupDialog.scrollTop=0;
       }catch(err){if(sequence===lookupSequence&&lookupDialog.open)lookupStatus.textContent=err.name==="TimeoutError"?"КГД не ответил вовремя.":(err.message==="Failed to fetch"?"Сервер КГД недоступен.":err.message);}
     }
     function findCounterparties(){
