@@ -1501,7 +1501,22 @@ async function localRpc(op,payload={},cfg){
  const address="http://127.0.0.1:18766",rid=Array.from(crypto.getRandomValues(new Uint8Array(16)),x=>x.toString(16).padStart(2,"0")).join(""),iv=crypto.getRandomValues(new Uint8Array(12));
  const [reqKey,resKey]=await Promise.all([lanCryptoKey(cfg.key,"request"),lanCryptoKey(cfg.key,"response")]);
  const data=await crypto.subtle.encrypt({name:"AES-GCM",iv,additionalData:lanEncoder.encode("stoldom-kgd-v1/request")},reqKey,lanEncoder.encode(JSON.stringify({op,rid,ts:Date.now(),...payload})));
- let r;try{r=await fetch(address+"/kgd",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({iv:lanB64(iv),data:lanB64(new Uint8Array(data))}),cache:"no-store",credentials:"omit",redirect:"error",targetAddressSpace:address.startsWith("http://127.")?"loopback":"local",signal:AbortSignal.timeout(op==="ping"?4000:31000)})}catch{throw Error("Нет связи с локальным сервером. Проверьте START.cmd, адрес, брандмауэр и разрешение Chrome на локальную сеть.")}
+ let r;
+ const options={method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({iv:lanB64(iv),data:lanB64(new Uint8Array(data))}),cache:"no-store",credentials:"omit",redirect:"error",signal:AbortSignal.timeout(op==="ping"?60000:31000)};
+ try{
+   r=await fetch(address+"/kgd",options);
+ }catch(err){
+   if(err.name==="TimeoutError")throw Error("Истекло время ожидания. Повторите подключение и ответьте на запрос Chrome.");
+   for(const name of ["loopback-network","local-network-access"]){
+     try{
+       const permission=await navigator.permissions.query({name});
+       if(permission.state==="denied")throw Object.assign(Error("Chrome запретил доступ. Слева от адреса сайта откройте настройки сайта и разрешите доступ к локальному устройству или локальной сети."),{denied:true});
+       break;
+     }catch(e){if(e.denied)throw e}
+   }
+   throw Error("Нет ответа от 127.0.0.1:18766. Если окно модуля закрыто, запустите START.cmd и повторите проверку.");
+ }
+ if(cfg.probe&&r.status===401)return {ok:true};
  if(r.status===401)throw Error("Ключ подключения неверен или время компьютеров существенно различается.");
  if(!r.ok)throw Error("Локальный сервер отклонил запрос ("+r.status+").");
  const envelope=await r.json();let response;try{response=JSON.parse(lanDecoder.decode(await crypto.subtle.decrypt({name:"AES-GCM",iv:lanUnB64(envelope.iv),additionalData:lanEncoder.encode("stoldom-kgd-v1/response")},resKey,lanUnB64(envelope.data))))}catch{throw Error("Не удалось подтвердить ответ локального сервера.")}
@@ -1513,25 +1528,36 @@ async function localRpc(op,payload={},cfg){
     try{localKey=localStorage.getItem(localKeyName)||""}catch{}
     const localPanel=document.createElement("details");
     localPanel.className="muted";
-    localPanel.innerHTML='<summary style="cursor:pointer">Local Server</summary><p>Введите ключ подключения из окна START.cmd. Токен КГД сюда не вставляйте.</p><div style="display:flex;flex-wrap:wrap;gap:6px"><input type="password" autocomplete="off" aria-label="Ключ подключения Local Server" placeholder="Ключ подключения" style="flex:1;min-width:140px"><button type="button">Подключить</button><button type="button">Отключить</button></div><p role="status"></p>';
+    localPanel.innerHTML='<summary style="cursor:pointer">Local Server</summary><p><button type="button" data-probe>Проверить связь</button> Ключ для проверки не нужен.</p><p>Для подключения нужен ключ из окна модуля, не токен КГД.</p><div style="display:flex;flex-wrap:wrap;gap:6px"><input type="password" autocomplete="off" aria-label="Ключ подключения Local Server" placeholder="Ключ подключения" style="flex:1;min-width:140px"><button type="button">Подключить</button><button type="button">Отключить</button></div><p role="status"></p>';
     lookupStatus.after(localPanel);
-    const localInput=localPanel.querySelector("input"),[connect,disconnect]=localPanel.querySelectorAll("button"),note=localPanel.querySelector("[role=status]");
+    const localInput=localPanel.querySelector("input"),[probe,connect,disconnect]=localPanel.querySelectorAll("button"),note=localPanel.querySelector("[role=status]");
     function localState(){
       localPanel.querySelector("summary").textContent=localKey?"Local Server · настроен":"Local Server";
       disconnect.hidden=!localKey;
       note.textContent=localKey?"Сначала с этого ПК. Если нет связи с модулем, запрос уйдёт через Railway.":"";
     }
     localState();
+    probe.onclick=async()=>{
+      probe.disabled=connect.disabled=true;
+      lookupStatus.textContent="";
+      note.textContent="Проверяю связь с этим ПК… Если Chrome спросит, разрешите доступ.";
+      try{
+        await localRpc("ping",{},{key:"00".repeat(32),probe:true});
+        note.textContent="Модуль отвечает. "+(localKey?"Нажмите «Подключить» для проверки ключа.":"Вставьте ключ из окна модуля и нажмите «Подключить».");
+      }catch(e){note.textContent=e.message}finally{probe.disabled=connect.disabled=false}
+    };
     connect.onclick=async()=>{
       connect.disabled=true;
       const key=localInput.value.trim()||localKey;
-      localInput.value="";
+      probe.disabled=disconnect.disabled=true;
+      lookupStatus.textContent="";
+      note.textContent="Подключаюсь… Если Chrome спросит, разрешите доступ к этому ПК.";
       try{
         if(!/^[a-f0-9]{64}$/i.test(key))throw Error("Нужен ключ из окна START.cmd (64 символа).");
         await localRpc("ping",{},{key});
-        localStorage.setItem(localKeyName,key);localKey=key;localState();
+        localStorage.setItem(localKeyName,key);localInput.value="";localKey=key;localState();
         note.textContent="Local Server подключён. Можно искать контрагента.";
-      }catch(e){note.textContent=e.message}finally{connect.disabled=false}
+      }catch(e){note.textContent=e.message}finally{probe.disabled=disconnect.disabled=connect.disabled=false}
     };
     disconnect.onclick=()=>{localKey="";localInput.value="";localStorage.removeItem(localKeyName);localState()};
     localInput.onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();connect.click()}};
