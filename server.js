@@ -31,7 +31,7 @@ app.get("/vendor/xlsx.full.min.js", (_req,res) => {
   res.sendFile(path.join(__dirname,"node_modules","xlsx","dist","xlsx.full.min.js"));
 });
 app.use("/vendor/pdfjs",express.static(path.join(__dirname,"vendor","pdfjs")));
-for(const name of ["workspace-core.js","app.js","alatau-pdf.mjs","kgd-export.js","statement-export.js","kgd-brand.js","vendor/qrcode.js"]){
+for(const name of ["workspace-core.js","app.js","visitors.js","alatau-pdf.mjs","kgd-export.js","statement-export.js","kgd-brand.js","vendor/qrcode.js"]){
   app.get("/"+name,(_req,res)=>{
     res.set("Cache-Control","no-store");
     res.type("application/javascript");
@@ -184,6 +184,7 @@ app.post("/api/admin/login",express.json({limit:"4kb"}),async(req,res)=>{
 });
 async function adminAuth(req,res,next){const token=(req.get("Authorization")||"").replace(/^Bearer /,"");if(!/^[a-f0-9]{64}$/.test(token))return res.sendStatus(401);try{const id=adminSessionId(token),session=await adminSessionStore.get(id);if(!session||!Number.isFinite(session.expiresAt)||session.expiresAt<=Date.now()){if(session)await adminSessionStore.remove(id).catch(()=>{});return res.sendStatus(401);}req.adminToken=token;req.adminSessionId=id;}catch(e){console.warn("Admin session verification unavailable");return res.status(503).json({error:"Хранилище сессий временно недоступно."});}return next();}
 app.get("/api/admin/session",adminAuth,(_req,res)=>res.json({ok:true}));
+require("./visitor-stats").mount(app,adminAuth,exportOrigins,require("./r2-library").visitorDays);
 app.get("/api/admin/invoice-suppliers",adminAuth,(_req,res)=>{
   res.set("Cache-Control","no-store");
   try{

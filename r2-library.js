@@ -60,6 +60,26 @@ module.exports.sessions={
  async remove(id){const r=await s3("DELETE",sessionObject(id),{},Buffer.alloc(0),{},10000);await r.body?.cancel();if(!r.ok&&r.status!==404)throw Error("Session delete failed");}
 };
 
+// Only the latest day per anonymous digest. Never list this object among user files.
+const VISITORS="stoldom-visitors-v1/days.json";
+module.exports.visitorDays={
+ async read(){
+   const response=await s3("GET",VISITORS,{},Buffer.alloc(0),{},6000);
+   if(response.status===404){await response.body?.cancel();return {days:[],etag:null};}
+   const etag=response.headers.get("etag");
+   if(!etag)throw Error("Missing visitor history revision");
+   return {days:await response.json(),etag};
+ },
+ async write(days,etag){
+   // A retiring instance must not replace newer history during a deployment.
+   const guard=etag?{"if-match":etag}:{"if-none-match":"*"};
+   const response=await s3("PUT",VISITORS,{},Buffer.from(JSON.stringify(days)),{"content-type":"application/json",...guard},6000);
+   await response.body?.cancel();
+   if(!response.ok||!response.headers.get("etag"))throw Error("Visitor history write failed");
+   return response.headers.get("etag");
+ }
+};
+
 /* A separate, explicitly configured Kazakhstan S3 bucket for supplier records.
    Never silently fall back to the general R2 library bucket. */
 function supplierStorageConfig(){
