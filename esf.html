@@ -56,20 +56,20 @@ header{gap:6px}header a{font-size:11px}h1{font-size:15px;padding-left:6px}
 #list td:nth-child(5):has(.missing)+td{grid-column:span 2;text-align:left}
 }
 #tip{background:#fff7e6;color:#794309;padding:7px 10px;border-radius:6px;font-size:13px}
-</style>
+#list tr:has(.bad) td:first-child{box-shadow:inset 3px 0 #bd3246}.bad{background:#ffe6eb;color:#991b35}#list tr:has(.bad){background:#fff9fa}</style>
 <header><a href="./" id="home">STOLDOM</a><h1>Контроль ЭСФ</h1><span>● Локально</span>
 <label class="pick">＋ Загрузить из 1С<input type="file" id="files" multiple accept=".txt,.json"></label></header>
 <main>
 <p id="msg" role="alert"></p>
 <section id="empty"><svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"><path d="M12 56V7h28l12 12v10M39 7v13h13M21 27h16M21 37h8M12 56h20"/><circle cx="46" cy="45" r="13"/><path d="m39 45 5 5 9-10"/></svg>
-<h2>Перетащи сюда выгрузку ЭСФ</h2><p>Подойдёт JSON или TXT из STOLDOM Export ESF Preview.</p><p>Можно выбрать сразу несколько организаций и месяцев.</p></section>
+<h2>Перетащи сюда выгрузку ЭСФ</h2><p>Подойдёт JSON или TXT из STOLDOM Export ESF v2 или Preview.</p><p>Можно выбрать сразу несколько организаций и месяцев.</p></section>
 <section hidden id="work">
 <div id="meta"><details id="portfolio"><summary id="overview"></summary><div class="panel" id="firms"></div></details><p id="scope"></p></div>
 <nav id="filters"><label>Организация<select id="org"></select></label><label>Отбор по дате<select id="basis"><option value="date">Выписки ЭСФ</option><option value="turnover_date">Оборота</option></select></label><label>Период<select id="period"></select></label><label>Направление<select id="dir"><option value="">Все ЭСФ</option><option value="Входящий">Полученные</option><option value="Исходящий">Выписанные</option></select></label><button id="clear" title="Убрать загруженные файлы из этой вкладки">Очистить список</button></nav>
 <div id="cards"></div>
 <nav><button id="issues">На проверку</button><button id="all">Все документы</button><input type="search" id="search" placeholder="Номер, контрагент, БИН, сумма" aria-label="Поиск ЭСФ"></nav>
 <div id="list" class="panel"></div><p id="tip" hidden></p><p id="found"></p>
-<footer><details><summary>Как читать результаты сверки</summary><p>Нажми на строку, чтобы увидеть документы и товары. Если связь не найдена, проверь, внесён ли документ вручную. Сверяется общая сумма. НДС показан по ЭСФ без сравнения с первичным документом.</p><p>Файлы остаются в памяти этой вкладки до обновления страницы.</p></details></footer>
+<footer><details><summary>Как читать результаты сверки</summary><p>Нажми на строку, чтобы увидеть документы и товары. Зелёный — есть связь и сумма совпала. Жёлтый — требуется проверка. Красный — в выгрузке за дату оборота нет поступления или реализации с такой суммой. Проверь другие даты и документы на несколько сумм. Сверяется общая сумма. НДС показан по ЭСФ без сравнения с первичным документом.</p><p>Файлы остаются в памяти этой вкладки до обновления страницы.</p></details></footer>
 </section>
 <dialog id="detail"><button id="close">Закрыть</button><div id="body"></div></dialog>
 </main><script src="esf.js"></script></html>
