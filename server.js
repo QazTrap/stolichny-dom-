@@ -25,6 +25,10 @@ app.use(helmet({
   referrerPolicy: { policy: "no-referrer" }
 }));
 
+app.get(["/esf.html", "/esf.js"], (req,res) => {
+  res.set("Cache-Control","no-store");
+  res.sendFile(path.join(__dirname,req.path === "/esf.js" ? "esf.js" : "esf.html"));
+});
 app.get("/vendor/xlsx.full.min.js", (_req,res) => {
   res.set("Cache-Control","public, max-age=86400");
   res.type("application/javascript");
