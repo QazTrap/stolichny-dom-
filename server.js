@@ -13,7 +13,7 @@ app.use(helmet({
       scriptSrc: ["'self'", "https://cdn.sheetjs.com"],
       styleSrc: ["'self'", "'unsafe-inline'"],
       imgSrc: ["'self'", "data:"],
-      connectSrc: ["'self'", "https://stoldom-api-production.up.railway.app", "http://*:18765", "http://127.0.0.1:18766"],
+      connectSrc: ["'self'", "https://stoldom-api-production.up.railway.app", "http://*:18765", "http://127.0.0.1:18766", "http://127.0.0.1:18767"],
       upgradeInsecureRequests: null,
       fontSrc: ["'self'"],
       objectSrc: ["'none'"],
