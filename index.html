@@ -425,6 +425,77 @@ aside .sidebar-module-list>.sidebar-module>.sidebar-module-label{display:block;m
   <button type="button" hidden id="visitorsOpen" aria-haspopup="dialog" aria-controls="visitorStats" title="Посещаемость сайта"><span>Онлайн</span><b id="visitorsCount">—</b></button>
   <svg class="ui-icon" aria-hidden="true" focusable="false"><use href="#ic-user"></use></svg><div class="avatar">Б</div><button type="button" class="btn outline" id="edsLoginOpen" style="padding:6px 10px">Войти</button></div>
 </header>
+<style>
+@media screen {
+  @media(max-width:360px){.top.winter .brand small{display:none}.top.winter .brand {font-size:13px}.top.winter .profile{gap:5px}}
+  .top.winter .brand {position:relative}
+  .winter-hat {position:absolute;left:-9px;top:-9px;width:36px;pointer-events:none}
+  .winter-band {flex:1 1 0;min-width:0;align-self:stretch;container-type:inline-size;pointer-events:none;overflow:hidden}
+  .winter-scene {display:flex;align-items:center;justify-content:center;gap:14px;height:100%;margin:auto;padding:0 18px;max-width:1120px;background:radial-gradient(ellipse at center,#dff2ff 0%,transparent 71%);color:#164d8e;font-weight:700;white-space:nowrap;font-size:15px}
+  .winter-lights {flex:1;height:100%;background-repeat:repeat-x;background-position:center top;mask-image:linear-gradient(90deg,transparent,#000 12% 88%,transparent)}
+  .winter-tree {width:39px;height:46px}
+  .winter-greeting {display:flex;gap:9px;align-items:center}
+  .winter-flake {width:18px;color:#609fd9}
+  @container (width < 500px) {.winter-flake {display:none}.winter-scene {gap:4px;font-size:13px}}
+  @container (width < 305px) {.winter-text {display:none}}
+  @container (width < 130px) {.winter-scene {padding:0}.winter-lights {display:none}.winter-tree {width:29px}}
+  @container (width < 45px) {.winter-scene {display:none}}
+  @media (prefers-reduced-motion:no-preference) {
+    .winter-flake {animation:winter-glow 2.7s ease-in-out infinite alternate}
+    .winter-scene .winter-flake:last-of-type {animation-delay:-2.7s}
+    @keyframes winter-glow {from {opacity:.45;transform:rotate(-12deg)} to {opacity:1;transform:rotate(12deg)}}
+  }
+}
+@media print {.winter-band,.winter-hat {display:none!important}}
+</style>
+<script>
+(() => {
+  const top = document.querySelector('header.top');
+  const brand = top.querySelector('.brand');
+  const logo = brand.querySelector('.logo');
+  const band = document.createElement('div');
+  band.className = 'winter-band';
+  const flake = '<svg class="winter-flake" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round">'+
+    [0,60,120].map(a=>`<path transform="rotate(${a} 12 12)" d="M12 1v22M9 3l3 3 3-3M9 21l3-3 3 3"/>`).join('')+'</svg>';
+  const wire = '<svg xmlns="http://www.w3.org/2000/svg" width="222" height="52" viewBox="0 0 222 52"><path d="M0 2Q111 53 222 2" fill="none" stroke="#57809e" stroke-width="1.4"/>'+
+    ['#ee5264','#ffb321','#21b798','#3789ee','#ee5264','#ffc032'].map((color,i)=>{
+      const t=(i+.5)/6;
+      return `<g transform="translate(${222*t} ${2+102*t*(1-t)}) rotate(${(1-2*t)*27})" fill="${color}"><circle cy="9" r="10" opacity=".1"/><circle cy="9" r="7" opacity=".16"/><rect x="-2.2" width="4.4" height="5" rx="1" fill="#345b78"/><ellipse cy="9" rx="4" ry="5.5"/><ellipse cx="-1.4" cy="7.8" rx="1" ry="2" fill="white" opacity=".8"/></g>`;
+    }).join('')+'</svg>';
+  band.innerHTML = `<div class="winter-scene"><div class="winter-lights"></div>${flake}
+    <div class="winter-greeting"><svg class="winter-tree" aria-hidden="true" viewBox="0 0 40 48">
+    <ellipse cx="20" cy="45" rx="18" ry="2" fill="#bfd9ef"/><rect x="17" y="37" width="6" height="8" rx="1" fill="#9a5a38"/>
+    <path fill="#087566" d="M20 13L2 39Q20 45 38 39Z"/><path fill="#0b9980" d="M20 9L6 30Q20 35 34 30Z"/><path fill="#1eb496" d="M20 5L10 21Q20 25 30 21Z"/>
+    <path fill="#ffbe2c" stroke="#e7900b" stroke-width=".6" d="M20 1l2 4 4.5.7-3.3 3.1.8 4.5-4-2.1-4 2.1.8-4.5-3.3-3.1L18 5Z"/>
+    <path d="M12 22Q22 25 28 20M8 31Q22 35 31 27" stroke="#ffdf8b" fill="none" stroke-width="1.3"/>
+    <g fill="#fff"><circle cx="20" cy="17" r="1.7"/><circle cx="12" cy="36" r="2"/><circle cx="24" cy="26" r="1.6"/></g>
+    <g fill="#ff5959"><circle cx="16" cy="26" r="2"/><circle cx="27" cy="36" r="2.4"/></g></svg>
+    <span class="winter-text"></span></div>${flake}<div class="winter-lights"></div></div>`;
+  band.querySelectorAll('.winter-lights').forEach(el=>el.style.backgroundImage='url("data:image/svg+xml,'+encodeURIComponent(wire)+'")');
+  const hat = '<svg class="winter-hat" aria-hidden="true" viewBox="0 0 40 31"><g transform="rotate(-22 22 19)"><path fill="#e83949" d="M7 20Q8 -1 20 3Q31 7 36 20Z"/><path fill="#b91e39" d="M7 20Q11 6 18 6L13 20Z"/><g fill="white" stroke="#b3cce0"><rect x="6" y="17" width="32" height="8" rx="4"/><circle cx="6" cy="12" r="5"/></g></g></svg>';
+  function refresh() {
+    const date = new Date(Date.now()+5*3600000); // Astana, UTC+5
+    const month = date.getUTCMonth()+1, day = date.getUTCDate();
+    const active = (month===12 && day>=15) || (month===1 && day<=14);
+    top.classList.toggle('winter',active);
+    if (!active) {
+      band.remove();
+      brand.querySelector('.winter-hat')?.remove();
+      return;
+    }
+    if (!band.isConnected) brand.after(band);
+    if (!brand.querySelector('.winter-hat')) brand.insertAdjacentHTML('beforeend',hat);
+    brand.querySelector('.winter-hat').style.display = logo.offsetWidth ? 'block' : 'none';
+    const greeting = month===12 ? 'С наступающим '+(date.getUTCFullYear()+1)+'!' : 'С Новым '+date.getUTCFullYear()+' годом!';
+    const label = band.querySelector('.winter-text');
+    if (label.textContent !== greeting) label.textContent = greeting;
+  }
+  refresh();
+  new ResizeObserver(refresh).observe(logo);
+  setInterval(refresh,60000);
+})();
+</script>
+
 <dialog id="visitorStats" aria-labelledby="visitorsTitle">
  <div class="vs-head"><h2 id="visitorsTitle">Посещаемость сайта</h2><form method="dialog"><button aria-label="Закрыть" autofocus>×</button></form></div>
  <div id="visitorsData" hidden>
