@@ -1181,7 +1181,7 @@ window.addEventListener("pageshow",()=>{if(document.activeElement!==field){field
 #ctPaper p,#ctPrint p{margin:0 0 5pt;white-space:pre-wrap;overflow-wrap:anywhere}#ctPaper .ct-doc-title,#ctPrint .ct-doc-title{text-align:center;font-weight:bold;font-size:14pt;margin-bottom:12pt}#ctPaper .ct-doc-section,#ctPrint .ct-doc-section{text-align:center;font-weight:bold;margin-top:9pt;margin-bottom:5pt}#ctPaper .ct-doc-meta,#ctPrint .ct-doc-meta{display:flex;justify-content:space-between;gap:10px;margin-bottom:10pt}
 #ctPreview{min-height:320px;resize:vertical;font:14px/1.5 "Times New Roman",serif!important}#ctPrint{display:none}#stContracts [hidden]{display:none!important}
 @media(max-width:520px){#stContracts{padding:14px;border-radius:14px}#ctPaper{padding:14px;font-size:11pt}#stContracts .ct-tabs button{font-size:12px}}
-@page ctContractPage{size:A4;margin:16mm 17mm 17mm 17mm;
+@page ctContractPage{size:A4;margin:16mm 15mm 17mm 15mm;
 @top-left{content:""} @top-center{content:""} @top-right{content:""}
 @bottom-left{content:""} @bottom-right{content:""}
 @bottom-center{content:counter(page);font:10pt "Times New Roman",serif;color:#000}
@@ -1202,7 +1202,7 @@ window.addEventListener("pageshow",()=>{if(document.activeElement!==field){field
 <style>
 #stContracts .ct-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:10px}
 #stContracts .ct-wide{grid-column:1/-1}
-#ctPaper table,#ctPrint table{width:100%;table-layout:fixed;border-collapse:collapse;break-inside:avoid;margin:6pt 0}
+#ctPaper table,#ctPrint table{min-width:0;width:100%;table-layout:fixed;border-collapse:collapse;break-inside:avoid;margin:6pt 0}
 :is(#ctPaper,#ctPrint) td{vertical-align:top;overflow-wrap:anywhere;padding:3pt}
 :is(#ctPaper,#ctPrint) td p{margin:0;text-align:left;white-space:pre-wrap}
 :is(#ctPaper,#ctPrint) .ct-order td{border:1px solid #444}
@@ -1210,9 +1210,28 @@ window.addEventListener("pageshow",()=>{if(document.activeElement!==field){field
 :is(#ctPaper,#ctPrint) .ct-body{white-space:pre-wrap;text-align:justify}
 #ctPaper [contenteditable]{outline:1px dashed #9ebde0;min-height:1em;cursor:text}
 #ctPaper [contenteditable]:focus{outline:2px solid #2075da}
+@media print{
+ body.ct-print #ctPrint:not(.short){font:12pt/1.1 "Times New Roman",serif}
+ #ctPrint:not(.short) p{margin:0 0 2pt}
+ #ctPrint:not(.short) .ct-body{text-indent:1cm}
+ #ctPrint:not(.short) .ct-doc-title{font-size:13pt;margin-bottom:5pt}
+ #ctPrint:not(.short) .ct-doc-section{font-size:12pt;margin:5pt 0}
+ #ctPrint:not(.short) [data-sheet]{break-before:page}
+ #ctPrint:not(.short) td p{margin:0 0 2pt}
+ #ctPrint:not(.short) .ct-order td{padding:6pt 3pt}
+}
 #ctPrint.short p{font-size:10.5pt;line-height:1.06;margin-bottom:2pt}
 @media(max-width:480px){#stContracts .ct-grid{grid-template-columns:1fr}#ctPaper table{font-size:9pt}}
 </style>
+<style>
+#ctDirectory select{min-width:0;width:100%;padding:9px 6px;border-radius:8px;background:#fff;color:#153b69;border:1px solid #b9cde3;font-size:13px}
+#ctDirectory label{min-width:0;grid-template-columns:minmax(0,1fr)}
+#ctDirectory small{font-size:11px}
+#ctDirectoryInfo:empty,#ctDirectory:empty{display:none}
+#ctDirectory{padding:10px;background:#f1f7ff;border-radius:12px}
+</style>
+<div class="ct-actions"><input id="ctFind" type="search" autocomplete="off" style="flex:1" placeholder="Поиск по названию или ИИН / БИН" aria-label="Поиск организации"><button type="button" id="ctReload" class="btn outline">Обновить</button></div>
+<div id="ctDirectory" class="ct-grid"></div><p class="ct-note" role="status" id="ctDirectoryInfo"></p>
 <div id="ctForm"></div>
 <div class="ct-actions"><button type="button" class="btn outline" id="ctClear">Очистить</button></div>
 <p class="ct-note">Реквизиты остаются в этой вкладке. Пустые поля можно заполнить от руки. Проверьте условия и реквизиты перед подписанием.</p>
@@ -1226,6 +1245,54 @@ const templates={"service": "H4sIAAAAAAACA+y9C4/cxp0v+lUaBi5g44w0fLOp7DXQL8bGJl6
 const $=id=>document.getElementById(id),dialog=$('stContracts'),form=$('ctForm'),paper=$('ctPaper'),box=$('ctPreviewBox'),status=$('ctStatus');
 const data={},cache={},tabs=dialog.querySelectorAll('[data-doc]');
 let kind='service',edited=false,stale=true,editing=false,xml,parts;
+let companies=[],revision=0;
+const directory=$('ctDirectory'),info=$('ctDirectoryInfo');
+function resetDirectory(){
+ companies=[];revision++;directory.replaceChildren();info.textContent='';
+}
+function pickers(){
+ directory.replaceChildren();
+ if(!companies.length)return;
+ for(const k of ['client','seller']){
+  const label=document.createElement('label'),select=document.createElement('select'),hint=document.createElement('small');
+  label.textContent=k==='client'?'Заказчик':'Исполнитель';
+  select.id='ctPick'+k;select.add(new Option('Выбрать организацию…',''));
+  companies.forEach((c,i)=>{
+   const title=[c.alias,c.SellerBin,c.Account?'…'+c.Account.slice(-4):''].filter(Boolean).join(' · ');
+   const o=new Option(title,String(i));o.dataset.search=[title,c.Seller].join(' ').toLowerCase();o.hidden=!title.toLowerCase().includes($('ctFind').value.trim().toLowerCase());select.add(o)
+  });
+  select.onchange=()=>{
+   const c=companies[select.value];if(!c)return;
+   const name=c.Seller||c.alias,bin=c.SellerBin||'';
+   const prefix=/^\s*(ИП|ЖК)\s/i.test(name)?'ИИН ': /^\s*(ТОО|АО|ЖШС)\s/i.test(name)?'БИН ':'ИИН/БИН ';
+   const fields={[k]:name,[k+'Id']:bin?prefix+bin:'',[k+'Sign']:c.signer(kind==='service'?data.date:data.signed),[k+'Address']:c.SellerAddress,[k+'Iik']:c.Account,[k+'Bank']:c.Bank,[k+'Bik']:c.Bic,[k+'Kbe']:c.Kbe};
+   const extra=k==='client'?'details':'authority';
+   if(data[k]!==name||data[k+'Id']!==fields[k+'Id'])fields[extra]='';
+   for(const [key,value] of Object.entries(fields)){
+    data[key]=value||'';const input=form.querySelector('[name="'+key+'"]');if(input)input.value=data[key]
+   }
+   const missing=['Id','Sign','Address','Iik','Bank','Bik','Kbe'].filter(s=>!data[k+s]);
+   const block=form.querySelector('[name="'+k+'Id"]').closest('details');
+   block.open=missing.length>0;
+   hint.textContent=missing.length?'Дополните реквизиты ниже ('+missing.length+').':'Реквизиты подставлены. Проверьте перед печатью.';
+   stale=true;if(!box.hidden){box.hidden=true;status.textContent='Сформируйте документ с новыми реквизитами.'}
+   $('ctFind').value='';directory.querySelectorAll('option').forEach(o=>o.hidden=false)
+  };
+  label.append(select,hint);directory.append(label)
+ }
+}
+$('ctFind').oninput=()=>{const q=$('ctFind').value.trim().toLowerCase();directory.querySelectorAll('option').forEach(o=>o.hidden=!!o.value&&!o.selected&&!o.dataset.search.includes(q))};
+async function loadCompanies(){
+ resetDirectory();const rev=revision;info.textContent='Загрузка организаций…';$('ctFind').value='';
+ try{
+  const result=await dialog.readCompanies();if(rev!==revision)return;
+  companies=result.rows;info.textContent=result.note;pickers()
+ }catch{if(rev===revision)info.textContent='Не удалось загрузить организации. Проверьте вход и нажмите «Обновить».'}
+}
+$('ctReload').onclick=loadCompanies;
+for(const event of ['stoldom:auth-expired','stoldom:auth-changed'])window.addEventListener(event,()=>{
+ resetDirectory();for(const key of Object.keys(data))delete data[key];$('ctFind').value='';draw();if(dialog.open)dialog.close()
+});
 function section(title,rows){
  const wrap=document.createElement(title?'details':'div');
  if(title){const s=document.createElement('summary');s.textContent=title;wrap.append(s)}
@@ -1236,6 +1303,8 @@ function section(title,rows){
   l.textContent=label;input.name=key;input.placeholder=hint;input.autocomplete='off';
   input.value=data[key]||'';input.oninput=()=>{
    data[key]=input.value;stale=true;
+   const role=key.startsWith('client')?'client':key.startsWith('seller')?'seller':'';
+   const picker=role&&$('ctPick'+role);if(picker){picker.value='';picker.nextElementSibling.textContent='Введено вручную'}
    if(key==='city' && form.querySelector('[name=cityGen]'))form.querySelector('[name=cityGen]').value=data.cityGen='';
    if(!box.hidden)status.textContent='Поля изменены. Сформируйте документ заново.';
   };l.append(input);grid.append(l)
@@ -1269,10 +1338,14 @@ function values(){
 const ns='http://schemas.openxmlformats.org/wordprocessingml/2006/main';
 function render(){
  paper.replaceChildren();
+ // Use the Word template's section boundaries, keeping clauses and headings together.
+ const sheetStarts=new Set([20,38,56,65,78,93,109]);
+ let paragraphIndex=0;
  function paragraph(p,target){
   const el=document.createElement('p');
   const text=[...p.getElementsByTagNameNS(ns,'*')].filter(n=>n.parentNode.localName==='r').map(n=>n.localName==='t'?n.textContent:n.localName==='tab'?'\t':n.localName==='br'?'\n':'').join('');
   el.textContent=text;
+  if(target===paper&&kind==='service'&&sheetStarts.has(paragraphIndex++))el.dataset.sheet='start';
   if(text.startsWith('Приложение №'))el.className='ct-appendix';
   else if(/^\d+\.\s/.test(text)||/^(ЗАЯВКА|РЕКВИЗИТЫ)/.test(text))el.className='ct-doc-section';
   else if(target===paper&&paper.childElementCount<2)el.className='ct-doc-title';
@@ -1350,13 +1423,13 @@ function printDoc(){
  const title=document.title;document.title='';
  try{window.print()}finally{document.title=title;document.body.classList.remove('ct-print');out.replaceChildren();dialog.showModal()}
 }
-$('ctOpen').onclick=()=>{if(!form.children.length)draw();dialog.showModal()};
+$('ctOpen').onclick=()=>{if(!form.children.length)draw();dialog.showModal();loadCompanies();};
 $('ctClose').onclick=()=>dialog.close();
 for(const t of tabs)t.onclick=()=>{
  if(kind===t.dataset.doc||edited&&!confirm('Переключить документ? Ручные правки текста будут потеряны.'))return;
  kind=t.dataset.doc;draw()
 };
-$('ctClear').onclick=()=>{if(confirm('Очистить поля обоих документов и ручные правки?')){for(const key of Object.keys(data))delete data[key];draw()}};
+$('ctClear').onclick=()=>{if(confirm('Очистить поля обоих документов и ручные правки?')){for(const key of Object.keys(data))delete data[key];$("ctFind").value="";pickers();draw()}};
 $('ctEdit').onclick=()=>edit(!editing);
 for(const id of ['ctGenerate','ctWord','ctPdf'])$(id).onclick=async()=>{
  try{
@@ -1513,6 +1586,48 @@ async function refreshSupplierRoster(preferred){
  if(preferred&&Object.hasOwn(companyChoices,preferred))$("invCompanyList").value=preferred;syncLookups();fillMissingSupplier();refreshSupplierProfiles(token,rev);
  }catch{if(rev===supplierRevision){supplierState="error";options();}}
 }
+function readContractHistory(){
+ return new Promise((resolve,reject)=>{
+ const req=indexedDB.open("stoldom-accounting-history",1);
+ req.onupgradeneeded=()=>{if(!req.result.objectStoreNames.contains("companies"))req.result.createObjectStore("companies",{keyPath:"bin"})};
+ req.onerror=req.onblocked=()=>reject();
+ req.onsuccess=()=>{const db=req.result;if(!db.objectStoreNames.contains('companies')){db.close();resolve({});return}
+ const q=db.transaction('companies').objectStore('companies').getAll();db.close();
+ q.onerror=()=>reject();q.onsuccess=()=>{try{const next={};for(const record of q.result){const org=record.data?.organization||{},bin=textValue(record.bin||org.bin),name=textValue(org.name);if(!validBin(bin)||!name)continue;const base={Seller:name,SellerBin:bin,SellerAddress:textValue(org.legal_address)||textValue(org.address),Signer:textValue(org.director?.name)||textValue(org.manager?.name)||textValue(org.director)||textValue(org.signer),Kbe:textValue(org.kbe)};const accs=Array.isArray(record.data?.bank_accounts)?record.data.bank_accounts:[];const available=accs.filter(a=>/^KZ[A-Z0-9]{18}$/.test(compactAccount(a.number)));if(!available.length)next[bin+"|"]=base;else for(const a of available){const account=compactAccount(a.number);next[bin+"|"+account]={...base,Account:account,Bank:textValue(a.bank_name)||textValue(a.bank?.name)||textValue(a.bank),Bic:textValue(a.bic)||textValue(a.bik)||textValue(a.bank?.bic)||textValue(a.bank?.bik),Kbe:textValue(a.kbe)||base.Kbe};}}resolve(next)}catch(e){reject(e)}}}
+ })
+}
+function contractMemory(result){const next={};for(const m of result.companies||[]){if(!validBin(m.bin)||!textValue(m.name))continue;const base={Seller:m.name,SellerBin:m.bin,SellerAddress:textValue(m.address),Kbe:textValue(m.kbe),signer_history:m.signer_history};const accs=(m.accounts||[]).filter(a=>/^KZ[A-Z0-9]{18}$/.test(compactAccount(a.number)));const main=accs.find(a=>a.number===m.main_account);for(const a of main?[main]:accs.length?accs:[{}])next[m.bin+"|"+compactAccount(a.number)]={...base,Account:compactAccount(a.number),Bank:textValue(a.bank),Bic:textValue(a.bic)};}
+return next}
+// Read-only view of the invoice directory. Do not change the open invoice.
+$('stContracts').readCompanies=async function(){
+ const token=supplierToken();
+ if(!token)return {rows:[],note:'Войдите в STOLDOM для выбора организации.'};
+ const response=await fetch('https://stoldom-api-production.up.railway.app/api/admin/invoice-suppliers',{headers:{Authorization:'Bearer '+token},cache:'no-store',signal:AbortSignal.timeout(15000)});
+ if(!response.ok||supplierToken()!==token)throw Error();
+ const {suppliers}=await response.json();
+ if(!Array.isArray(suppliers))throw Error();
+ const cfg=lanConfig();
+ const [hist,profiles,memory]=await Promise.allSettled([readContractHistory(),cfg?localRpc('list',{},cfg):{},cfg?localRpc('memory.list',{},cfg):{}]);
+ if(supplierToken()!==token||JSON.stringify(lanConfig())!==JSON.stringify(cfg))throw Error();
+ const remote=profiles.value?.profiles||{},local=load('supplierProfiles',{}),bindings=load('supplierBindings',{});
+ const mem=contractMemory(memory.value||{});
+ const all=knownCompanies(load('companies',{}),{...hist.value,...mem},statementSeller());
+ const rows=[];
+ for(const entry of suppliers){
+  const stored=remote[entry.id]||local[entry.id];
+  const binding=stored?{bin:stored.SellerBin,account:stored.Account}:bindings[entry.id];
+  const match=matchSupplier(entry,all,binding);
+  const d=stored?mergeSupplierProfile(stored,match):match;
+  const accounts=Object.values(all).filter(a=>a.SellerBin===d.SellerBin&&a.Account);
+  const choices=!d.Account&&accounts.length>1?accounts.map(a=>mergeSupplierProfile({...d,Account:a.Account,Bank:a.Bank||'',Bic:a.Bic||''},a)):[d];
+  for(const card of choices){
+   const history=Object.values(mem).find(m=>m.SellerBin===card.SellerBin)?.signer_history;
+   rows.push({...card,alias:entry.name,signer:date=>textValue(card.Signer)||signerAtDate(history,date||today())});
+  }
+ }
+ const partial=[hist,profiles,memory].some(r=>r.status==='rejected');
+ return {rows,note:partial?'Часть источников недоступна. Проверьте реквизиты.':rows.length?'':'Список организаций пуст.'}
+};
 function refreshHistoryCompanies(){
  try{const req=indexedDB.open("stoldom-accounting-history",1);
  req.onupgradeneeded=()=>{if(!req.result.objectStoreNames.contains("companies"))req.result.createObjectStore("companies",{keyPath:"bin"})};
