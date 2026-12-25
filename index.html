@@ -1230,7 +1230,7 @@ window.addEventListener("pageshow",()=>{if(document.activeElement!==field){field
 #ctDirectoryInfo:empty,#ctDirectory:empty{display:none}
 #ctDirectory{padding:10px;background:#f1f7ff;border-radius:12px}
 </style>
-<div class="ct-actions"><input id="ctFind" type="search" autocomplete="off" style="flex:1" placeholder="Поиск по названию или ИИН / БИН" aria-label="Поиск организации"><button type="button" id="ctSaldo" class="btn outline" title="Открыть Saldo-data.json на этом компьютере" hidden>Из Сальдо</button><input hidden type="file" id="ctSaldoFile" accept=".json"><button type="button" id="ctReload" class="btn outline">Обновить</button></div>
+<div class="ct-actions"><input id="ctFind" type="search" autocomplete="off" style="flex:1" placeholder="Поиск по названию или ИИН / БИН" aria-label="Поиск организации"><button type="button" id="ctSaldo" class="btn outline" title="Открыть Saldo-data.json на этом компьютере" hidden>Из Сальдо</button><button type="button" id="ctFolder" class="btn outline" title="Найти Saldo-data.json в папке Сальдо" hidden>Папка</button><input hidden type="file" id="ctSaldoFile" accept=".json"><button type="button" id="ctReload" class="btn outline">Обновить</button></div>
 <div id="ctDirectory" class="ct-grid"></div><p class="ct-note" role="status" id="ctDirectoryInfo"></p>
 <div id="ctForm"></div>
 <div class="ct-actions"><button type="button" class="btn outline" id="ctClear">Очистить</button></div>
@@ -1277,7 +1277,8 @@ function renderDirectory(){
  pickers()
 }
 function readSaldo(d){
- if(d?.saldo!==2||!d.firms||!d.cards||Array.isArray(d.firms))throw Error();
+ if(d?.saldo===1)d={...d,saldo:2,cards:{}};
+ if(d?.saldo!==2||!d.firms||!d.cards||Array.isArray(d.firms)||typeof d.firms!=='object'||typeof d.cards!=='object'||Array.isArray(d.cards))throw Error();
  const str=v=>{if(typeof v!=='string'||v.length>600)throw Error();return v.trim()};
  const rows=Object.entries(d.firms).map(([id,n])=>{
   if(!/^\d{12}$/.test(id)||!str(n))throw Error();
@@ -1293,25 +1294,41 @@ function readSaldo(d){
 }
 async function connectSaldo(handle,file){
  const rev=revision;
+ const fail=msg=>{if(rev===revision&&dialog.open)info.textContent=msg};
+ let bytes;
  try{
+  if(handle?.kind==='directory')handle=await handle.getFileHandle('Saldo-data.json');
   file=file||await handle.getFile();
-  if(file.size>10000000)throw Error();
-  const rows=readSaldo(JSON.parse(await file.text()));
-  if(rev!==revision||!dialog.open)return;
-  saldoRows=rows;saldoHandle=handle;$('ctFind').value='';renderDirectory()
- }catch{if(rev===revision)info.textContent='Не удалось прочитать Saldo-data.json. Выберите актуальный файл из папки «Сальдо».'}
+  if(!file.size)return fail('Файл пуст. В «Сальдо» нажмите «Экспорт фирм» и выберите скачанный файл.');
+  if(file.size>10000000)return fail('Файл больше 10 МБ. Выберите Saldo-data.json.');
+  bytes=new Uint8Array(await file.arrayBuffer())
+ }catch(e){
+  return fail(e.name==='NotFoundError'?'В этой папке нет Saldo-data.json. Выберите папку расширения «Сальдо» или экспортируйте фирмы.':'Chrome не смог открыть файл. Нажмите «Из Сальдо» и выберите файл экспорта заново.')
+ }
+ if(rev!==revision||!dialog.open)return;
+ let d,rows;
+ const enc=bytes[0]===255&&bytes[1]===254?'utf-16le':bytes[0]===254&&bytes[1]===255?'utf-16be':'utf-8';
+ try{d=JSON.parse(new TextDecoder(enc,{fatal:true}).decode(bytes).trim())}
+ catch{return fail('В файле «'+file.name+'» некорректный JSON. Сделайте новый «Экспорт фирм» в «Сальдо».')}
+ if(d?.manifest_version)return fail('Выбран manifest.json — это настройки расширения. Нажмите «Папка» и укажите папку «Сальдо».');
+ if(!d?.firms||![1,2].includes(d.saldo))return fail('«'+file.name+'» не содержит справочник «Сальдо». Выберите Saldo-data.json или файл «Экспорт фирм».');
+ if(!Object.keys(d.firms).length)return fail('Справочник пуст. Экспортируйте фирмы из профиля Chrome, где заполнены карточки.');
+ try{rows=readSaldo(d)}catch{return fail('Неверный формат карточек. Выполните «Экспорт фирм» в «Сальдо» 1.8.1 и выберите скачанный файл.')}
+ saldoRows=rows;saldoHandle=handle;$('ctFind').value='';
+ try{renderDirectory()}catch{return fail('Файл прочитан, но список не обновился. Закройте и снова откройте «Договоры».')}
+ info.textContent='Сальдо · фирм — '+rows.length+', карточек — '+Object.keys(d.cards||{}).length+'. Выберите заказчика с пометкой «Сальдо».'
 }
-$('ctSaldo').onclick=async()=>{
- if(!window.showOpenFilePicker)return $('ctSaldoFile').click();
+$('ctSaldo').onclick=()=>$('ctSaldoFile').click();
+$('ctFolder').onclick=async()=>{
  const rev=revision;
  try{
-  const [handle]=await window.showOpenFilePicker({types:[{description:'Сальдо',accept:{'application/json':['.json']}}]});
-  if(rev===revision)await connectSaldo(handle)
- }catch(e){if(e.name!=='AbortError'&&rev===revision)$('ctSaldoFile').click()}
+  const dir=await window.showDirectoryPicker({mode:'read'});
+  if(rev===revision)await connectSaldo(dir)
+ }catch(e){if(e.name!=='AbortError'&&rev===revision)info.textContent='Нет доступа к папке. Выберите Saldo-data.json через «Из Сальдо».'}
 };
 $('ctSaldoFile').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)connectSaldo(null,f)};
 function resetDirectory(){
- regularRows=[];sourceNote='';$('ctSaldo').hidden=true;
+ regularRows=[];sourceNote='';$('ctSaldo').hidden=true;$('ctFolder').hidden=true;
  companies=[];revision++;directory.replaceChildren();info.textContent='';
 }
 function pickers(){
@@ -1361,8 +1378,8 @@ async function loadCompanies(){
  try{
   const result=await dialog.readCompanies();if(rev!==revision)return;
   regularRows=result.rows;sourceNote=result.note;
-  $('ctSaldo').hidden=!result.authenticated;
-  if(result.authenticated&&saldoHandle){const h=saldoHandle;saldoRows=[];renderDirectory();await connectSaldo(h)}
+  $('ctSaldo').hidden=!result.authenticated;$('ctFolder').hidden=!result.authenticated||!window.showDirectoryPicker;
+  if(result.authenticated&&saldoHandle){const h=saldoHandle;renderDirectory();await connectSaldo(h)}
   else if(result.authenticated)renderDirectory();else info.textContent=result.note
  }catch{if(rev===revision)info.textContent='Не удалось загрузить организации. Проверьте вход и нажмите «Обновить».'}
 }
