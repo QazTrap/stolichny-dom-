@@ -1230,7 +1230,7 @@ window.addEventListener("pageshow",()=>{if(document.activeElement!==field){field
 #ctDirectoryInfo:empty,#ctDirectory:empty{display:none}
 #ctDirectory{padding:10px;background:#f1f7ff;border-radius:12px}
 </style>
-<div class="ct-actions"><input id="ctFind" type="search" autocomplete="off" style="flex:1" placeholder="Поиск по названию или ИИН / БИН" aria-label="Поиск организации"><button type="button" id="ctReload" class="btn outline">Обновить</button></div>
+<div class="ct-actions"><input id="ctFind" type="search" autocomplete="off" style="flex:1" placeholder="Поиск по названию или ИИН / БИН" aria-label="Поиск организации"><button type="button" id="ctSaldo" class="btn outline" title="Открыть Saldo-data.json на этом компьютере" hidden>Из Сальдо</button><input hidden type="file" id="ctSaldoFile" accept=".json"><button type="button" id="ctReload" class="btn outline">Обновить</button></div>
 <div id="ctDirectory" class="ct-grid"></div><p class="ct-note" role="status" id="ctDirectoryInfo"></p>
 <div id="ctForm"></div>
 <div class="ct-actions"><button type="button" class="btn outline" id="ctClear">Очистить</button></div>
@@ -1270,7 +1270,48 @@ async function loadProvider(){
  }
 }
 const directory=$('ctDirectory'),info=$('ctDirectoryInfo');
+let saldoRows=[],regularRows=[],saldoHandle=null,sourceNote='';
+function renderDirectory(){
+ companies=[...saldoRows,...regularRows];
+ info.textContent=[saldoRows.length?'Сальдо · '+saldoRows.length+' фирм. Выберите строку с ИИН / БИН.':'',sourceNote].filter(Boolean).join(' ');
+ pickers()
+}
+function readSaldo(d){
+ if(d?.saldo!==2||!d.firms||!d.cards||Array.isArray(d.firms))throw Error();
+ const str=v=>{if(typeof v!=='string'||v.length>600)throw Error();return v.trim()};
+ const rows=Object.entries(d.firms).map(([id,n])=>{
+  if(!/^\d{12}$/.test(id)||!str(n))throw Error();
+  const c=d.cards[id],a=c?.accounts?.[c.index];
+  if(c&&(!a||!Number.isInteger(c.index)))throw Error();
+  const sign=str(c?.sign??'').split(/\s+/);
+  const short=sign.length===3&&sign.every(v=>/^[\p{L}-]+$/u.test(v))?sign[0]+' '+sign.slice(1).map(v=>v[0].toUpperCase()+'.').join(''):sign.join(' ');
+  const name=str(c?.full??'')||n;
+  return {alias:name+' · Сальдо',Seller:name,SellerBin:id,SellerAddress:str(c?.address??''),Account:str(a?.account??''),Bank:str(a?.bank??''),Bic:str(a?.bic??''),Kbe:str(a?.kbe??''),signer:()=>short}
+ });
+ if(!rows.length)throw Error();
+ return rows.sort((a,b)=>a.Seller.localeCompare(b.Seller,'ru'))
+}
+async function connectSaldo(handle,file){
+ const rev=revision;
+ try{
+  file=file||await handle.getFile();
+  if(file.size>10000000)throw Error();
+  const rows=readSaldo(JSON.parse(await file.text()));
+  if(rev!==revision||!dialog.open)return;
+  saldoRows=rows;saldoHandle=handle;$('ctFind').value='';renderDirectory()
+ }catch{if(rev===revision)info.textContent='Не удалось прочитать Saldo-data.json. Выберите актуальный файл из папки «Сальдо».'}
+}
+$('ctSaldo').onclick=async()=>{
+ if(!window.showOpenFilePicker)return $('ctSaldoFile').click();
+ const rev=revision;
+ try{
+  const [handle]=await window.showOpenFilePicker({types:[{description:'Сальдо',accept:{'application/json':['.json']}}]});
+  if(rev===revision)await connectSaldo(handle)
+ }catch(e){if(e.name!=='AbortError'&&rev===revision)$('ctSaldoFile').click()}
+};
+$('ctSaldoFile').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)connectSaldo(null,f)};
 function resetDirectory(){
+ regularRows=[];sourceNote='';$('ctSaldo').hidden=true;
  companies=[];revision++;directory.replaceChildren();info.textContent='';
 }
 function pickers(){
@@ -1306,7 +1347,7 @@ function pickers(){
    const missing=['Id','Sign','Address','Iik','Bank','Bik','Kbe'].filter(s=>!data[k+s]);
    const block=form.querySelector('[name="'+k+'Id"]').closest('details');
    block.open=missing.length>0;
-   hint.textContent=missing.length?'Дополните реквизиты ниже ('+missing.length+').':'Реквизиты подставлены. Проверьте перед печатью.';
+   hint.textContent=missing.length===7?'Есть только название. Выберите «Из Сальдо» или заполните поля ниже.':missing.length?'Дополните реквизиты ниже ('+missing.length+').':'Реквизиты подставлены. Проверьте перед печатью.';
    stale=true;if(!box.hidden){box.hidden=true;status.textContent='Сформируйте документ с новыми реквизитами.'}
    $('ctFind').value='';directory.querySelectorAll('option').forEach(o=>o.hidden=false)
   };
@@ -1319,12 +1360,15 @@ async function loadCompanies(){
  resetDirectory();const rev=revision;info.textContent='Загрузка организаций…';$('ctFind').value='';
  try{
   const result=await dialog.readCompanies();if(rev!==revision)return;
-  companies=result.rows;info.textContent=result.note;pickers()
+  regularRows=result.rows;sourceNote=result.note;
+  $('ctSaldo').hidden=!result.authenticated;
+  if(result.authenticated&&saldoHandle){const h=saldoHandle;saldoRows=[];renderDirectory();await connectSaldo(h)}
+  else if(result.authenticated)renderDirectory();else info.textContent=result.note
  }catch{if(rev===revision)info.textContent='Не удалось загрузить организации. Проверьте вход и нажмите «Обновить».'}
 }
 $('ctReload').onclick=loadCompanies;
 for(const event of ['stoldom:auth-expired','stoldom:auth-changed'])window.addEventListener(event,()=>{
- providerRevision++;provider=null;providerPending=null;resetDirectory();for(const key of Object.keys(data))delete data[key];$('ctFind').value='';draw();if(dialog.open)dialog.close()
+ saldoRows=[];saldoHandle=null;providerRevision++;provider=null;providerPending=null;resetDirectory();for(const key of Object.keys(data))delete data[key];$('ctFind').value='';draw();if(dialog.open)dialog.close()
 });
 function section(title,rows){
  const wrap=document.createElement(title?'details':'div');
@@ -1662,7 +1706,12 @@ $('stContracts').readCompanies=async function(){
   }
  }
  const partial=[hist,profiles,memory].some(r=>r.status==='rejected');
- return {rows,note:partial?'Часть источников недоступна. Проверьте реквизиты.':rows.length?'':'Список организаций пуст.'}
+ for(const card of Object.values(all)){
+  if(rows.some(r=>r.SellerBin===card.SellerBin&&(!card.Account||r.Account===card.Account)))continue;
+  const history=Object.values(mem).find(m=>m.SellerBin===card.SellerBin)?.signer_history;
+  rows.push({...card,alias:card.Seller,signer:date=>textValue(card.Signer)||signerAtDate(history,date||today())})
+ }
+ return {rows,authenticated:true,note:partial?'Часть данных недоступна. Проверьте реквизиты.':rows.length?'':'Список организаций пуст.'}
 };
 function refreshHistoryCompanies(){
  try{const req=indexedDB.open("stoldom-accounting-history",1);
