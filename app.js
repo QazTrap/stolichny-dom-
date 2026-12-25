@@ -862,13 +862,20 @@
     openMenu={popup,anchor};
     anchor.setAttribute("aria-expanded","true");
     const bounds=anchor.getBoundingClientRect();
-    const below=innerHeight-bounds.bottom-12,above=bounds.top-12;
+    // The contract dialog is a scrolling containing block, including with backdrop-filter.
+    const host=anchor.closest("#stContracts");
+    const rect=host?.getBoundingClientRect();
+    const x=host?rect.left+host.clientLeft:0, y=host?rect.top+host.clientTop:0;
+    const width=host?host.clientWidth:innerWidth, height=host?host.clientHeight:innerHeight;
+    const below=height-(bounds.bottom-y)-12,above=bounds.top-y-12;
     const up=below<200&&above>below;
     popup.style.maxHeight=Math.max(100,Math.min(340,up?above:below))+"px";
-    popup.style.width=Math.min(innerWidth-16,Math.max(265,bounds.width))+"px";
-    popup.style.left=Math.max(8,Math.min(bounds.left,innerWidth-popup.offsetWidth-8))+"px";
-    if(up)popup.style.bottom=(innerHeight-bounds.top+3)+"px";
-    else popup.style.top=(bounds.bottom+3)+"px";
+    popup.style.width=Math.min(width-16,Math.max(265,bounds.width))+"px";
+    if(host)popup.style.position="absolute";
+    const left=Math.max(8,Math.min(bounds.left-x,width-popup.offsetWidth-8));
+    popup.style.left=(left+(host?.scrollLeft||0))+"px";
+    if(up)popup.style.bottom=(height-(bounds.top-y)+3-(host?.scrollTop||0))+"px";
+    else popup.style.top=(bounds.bottom-y+3+(host?.scrollTop||0))+"px";
     let active=-1, matches=[];
     function highlight(index,scroll){
       list.children[active]?.classList.remove("highlight");
@@ -885,7 +892,7 @@
     }
     function draw(){
       const query=C.norm(search.value);
-      matches=Array.from(options).filter(opt=>!opt.disabled && C.norm(opt.label+" "+opt.value).includes(query));
+      matches=Array.from(options).filter(opt=>!opt.disabled && (!host||!opt.hidden) && C.norm(host?opt.dataset.search||opt.label:opt.label+" "+opt.value).includes(query));
       if(isInput&&!query)matches.unshift(new Option("Очистить счёт",""));
       if(isInput&&/^\d{4}$/.test(query)&&!matches.some(opt=>opt.value===query))matches.push(new Option(query,query));
       if(quick?.customArticle&&query&&!matches.some(opt=>C.norm(opt.value)===query)){
