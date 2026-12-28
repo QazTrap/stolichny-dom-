@@ -44,7 +44,7 @@ for(const name of ["workspace-core.js","app.js","visitors.js","alatau-pdf.mjs","
 }
 app.get("/stoldom-people-logo.webp",(_req,res)=>res.sendFile(path.join(__dirname,"stoldom-people-logo.webp")));
 app.get(["/apple-touch-icon.png","/apple-touch-icon-precomposed.png"],(_req,res)=>res.sendFile(path.join(__dirname,"apple-touch-icon.png")));
-require("./kgd-api")(app);
+const adminKgdLookup=require("./kgd-api")(app);
 const {createHash,timingSafeEqual}=require("node:crypto");
 const exportOrigins=new Set(["https://stoldom.site","https://www.stoldom.site"]);
 const exportAuthPath="/api/export/access";
@@ -187,6 +187,7 @@ app.post("/api/admin/login",express.json({limit:"4kb"}),async(req,res)=>{
  const token=randomBytes(32).toString("hex");try{await adminSessionStore.put(adminSessionId(token),{expiresAt:now+7*24*3600000});return res.json({ok:true,token});}catch(e){console.warn("Admin session storage unavailable");return res.status(503).json({error:"Хранилище сессий временно недоступно. Повторите вход."});}
 });
 async function adminAuth(req,res,next){const token=(req.get("Authorization")||"").replace(/^Bearer /,"");if(!/^[a-f0-9]{64}$/.test(token))return res.sendStatus(401);try{const id=adminSessionId(token),session=await adminSessionStore.get(id);if(!session||!Number.isFinite(session.expiresAt)||session.expiresAt<=Date.now()){if(session)await adminSessionStore.remove(id).catch(()=>{});return res.sendStatus(401);}req.adminToken=token;req.adminSessionId=id;}catch(e){console.warn("Admin session verification unavailable");return res.status(503).json({error:"Хранилище сессий временно недоступно."});}return next();}
+app.post("/api/admin/kgd",adminAuth,express.json({limit:"2kb"}),adminKgdLookup);
 app.get("/api/admin/session",adminAuth,(_req,res)=>res.json({ok:true}));
 require("./visitor-stats").mount(app,adminAuth,exportOrigins,require("./r2-library").visitorDays);
 app.get("/api/admin/invoice-suppliers",adminAuth,(_req,res)=>{

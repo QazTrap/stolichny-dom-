@@ -55,13 +55,15 @@ module.exports=function mountKgd(app){
     }
     return res.json({ok:true,...sessionAuth.issue(access)});
   });
-  app.post(PATH,headers,express.json({limit:"2kb"}),async(req,res)=>{
+  app.post(PATH,headers,express.json({limit:"2kb"}),(req,res)=>lookup(req,res,false));
+  return (req,res)=>lookup(req,res,true);
+  async function lookup(req,res,admin){
     const token=process.env.KGD_API_TOKEN;
     const access=process.env.STOLDOM_KGD_ACCESS_KEY;
     const endpoint=process.env.KGD_API_URL||ENDPOINT;
     if(!token||!access||access.length<24||endpoint!==ENDPOINT)return res.status(503).json({error:"Интеграция КГД ещё не настроена."});
     const supplied=req.get("Authorization")||"";
-    if(!timingSafeEqual(digest(supplied),digest("Bearer "+access))&&!sessionAuth.valid(access,supplied.startsWith("Bearer ")?supplied.slice(7):""))return res.status(401).json({error:"Сессия истекла. Введите код доступа."});
+    if(!admin&&!timingSafeEqual(digest(supplied),digest("Bearer "+access))&&!sessionAuth.valid(access,supplied.startsWith("Bearer ")?supplied.slice(7):""))return res.status(401).json({error:"Сессия истекла. Введите код доступа."});
     const xin=req.body?.xin;
     if(typeof xin!=="string"||!/^\d{12}$/.test(xin))return res.status(400).json({error:"Введите 12 цифр БИН или ИИН."});
     const now=Date.now();
@@ -79,5 +81,5 @@ module.exports=function mountKgd(app){
     }catch{
       return res.status(502).json({error:"Сервис КГД недоступен или вернул некорректный ответ."});
     }finally{active--;}
-  });
+  }
 };

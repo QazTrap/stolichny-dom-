@@ -1309,12 +1309,50 @@
     const sessionKey="stoldom.kgd.session.v1";
     const apiBase="https://stoldom-api-production.up.railway.app/api/kgd/";
     function sessionUsable(s){return s&&typeof s.session==="string"&&/^\d{13}\.[A-Za-z0-9_-]{32}\.[A-Za-z0-9_-]{43}$/.test(s.session)&&Number.isFinite(s.expiresAt)&&s.expiresAt>Date.now();}
-    try{const saved=JSON.parse(localStorage.getItem(sessionKey)||"null");if(sessionUsable(saved))kgdSession=saved;else localStorage.removeItem(sessionKey);}catch{}
-    function updateKgdAuth(){
-      if(!sessionUsable(kgdSession)){kgdSession=null;try{localStorage.removeItem(sessionKey);}catch{}}
-      accessPanel.hidden=!!kgdSession;signOut.hidden=!kgdSession;
+    const modeKey="stoldom.kgd.admin.until";
+    const adminMode=$("kgdAdminMode"),adminLabel=$("kgdAdminLabel");
+    function savedKgd(){
+      try{const saved=JSON.parse(localStorage.getItem(sessionKey)||"null");return sessionUsable(saved)?saved:null;}catch{return null;}
     }
-    function clearKgdSession(){kgdSession=null;accessInput.value="";try{localStorage.removeItem(sessionKey);}catch{}updateKgdAuth();}
+    function adminEnabled(){
+      try{const value=localStorage.getItem(modeKey);if(value!==null)return Number(value)>Date.now();}catch{}
+      return adminMode?.checked!==false;
+    }
+    function rememberAdmin(enabled){
+      const end=new Date();end.setUTCFullYear(end.getUTCFullYear()+1000);
+      try{localStorage.setItem(modeKey,enabled?String(end.getTime()):"0");}catch{}
+    }
+    function adminKgdToken(){
+      const token=exportSessionToken();
+      return token&&adminEnabled()?token:"";
+    }
+    window.stoldomAdminKgdEnabled=()=>!!adminKgdToken();
+    function updateKgdAuth(){
+      const token=exportSessionToken();
+      if(token&&adminMode){
+        try{if(localStorage.getItem(modeKey)===null)rememberAdmin(true);}catch{}
+        adminMode.checked=adminEnabled();
+      }
+      if(adminLabel)adminLabel.hidden=!token;
+      if(!sessionUsable(kgdSession))kgdSession=savedKgd();
+      accessPanel.hidden=!!(adminKgdToken()||kgdSession);
+      signOut.hidden=!kgdSession||!!adminKgdToken();
+    }
+    function clearKgdSession(failed){
+      if(!failed||kgdSession?.session===failed)kgdSession=null;
+      accessInput.value="";
+      try{if(!failed||savedKgd()?.session===failed)localStorage.removeItem(sessionKey);}catch{}
+      updateKgdAuth();
+    }
+    function syncAccess(){
+      lookupSequence++;lookupResults.replaceChildren();accessInput.value="";lookupStatus.textContent="";updateKgdAuth();
+    }
+    adminMode?.addEventListener("change",()=>{rememberAdmin(adminMode.checked);syncAccess();});
+    window.addEventListener("stoldom:auth-changed",syncAccess);
+    window.addEventListener("storage",event=>{
+      if(event.key===sessionKey||event.key===null)kgdSession=savedKgd();
+      if([sessionKey,modeKey,"stoldomAdminSession",null].includes(event.key))syncAccess();
+    });
     signOut.addEventListener("click",()=>{lookupSequence++;clearKgdSession();lookupResults.replaceChildren();lookupStatus.textContent="Вы вышли из КГД.";});
 const lanEncoder=new TextEncoder(),lanDecoder=new TextDecoder();
 function lanB64(a){let s="";for(let i=0;i<a.length;i+=8192)s+=String.fromCharCode(...a.subarray(i,i+8192));return btoa(s)}
@@ -1428,7 +1466,8 @@ async function localRpc(op,payload={},cfg){
     };
     disconnect.onclick=()=>{localKey="";localInput.value="";localStorage.removeItem(localKeyName);localState()};
     localInput.onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();connect.click()}};
-    async function searchKgdLocal(xin,key){
+    async function searchKgdLocal(xin,key,admin){
+      if(admin&&localKey)await verifyExportAccess(admin);
       if(localKey){
         try{
           const result=await localRpc("lookup",{xin},{key:localKey});
@@ -1438,11 +1477,12 @@ async function localRpc(op,payload={},cfg){
           note.textContent=e.message;
         }
       }
-      const response=await kgdFetch("counterparty",key,{xin});
+      const response=await kgdFetch("counterparty",admin||key,{xin},!!admin);
+      if(admin&&response.status===401)return {response,payload:{}};
       return {response,payload:await response.json(),via:localKey?"Railway":""};
     }
-    async function kgdFetch(route,key,body){
-      return fetch(apiBase+route,{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+key},body:JSON.stringify(body||{}),signal:AbortSignal.timeout(32000),credentials:"omit",cache:"no-store"});
+    async function kgdFetch(route,key,body,admin=false){
+      return fetch(admin?"https://stoldom-api-production.up.railway.app/api/admin/kgd":apiBase+route,{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+key},body:JSON.stringify(body||{}),signal:AbortSignal.timeout(32000),credentials:"omit",cache:"no-store"});
     }
     updateKgdAuth();
     const kgdFields=[["xin","БИН / ИИН"],["regDate","Дата регистрации"],["residency","Резидентство"],["oked","ОКЭД"],["okedName","Вид деятельности"],["okedDate","Дата ОКЭД"],["vatInfo","Сведения по НДС"],["vatDate","Дата регистрации по НДС"],["vatRegistryStatus","Проверка по реестру НДС"],["vatRegistryRegistrationDate","Последняя постановка на учёт (реестр НДС)"],["vatRegistryDeregistrationDate","Последнее снятие с учёта (реестр НДС)"],["vatRegistryDeregistrationReason","Причина снятия с учёта по НДС"],["taxMode","Налоговый режим"],["taxModeDate","Дата налогового режима"],["registrationInvalid","Недействительная регистрация"],["reRegistrationInvalid","Недействительная перерегистрация"],["operationsWOWork","Операции без фактического выполнения"],["esfRestrinctions","Ограничения по ЭСФ"],["inactive","Бездействующий налогоплательщик"],["regAddressAbsent","Отсутствие по адресу регистрации"],["bankrupt","Банкротство"],["selfRegulatoryRegistry","Реестр СРО"],["courtDecisionRegistry","Реестр судебных решений"],["taxDebt","Налоговая задолженность"],["actuality","Актуальность сведений"]];
@@ -1455,10 +1495,11 @@ async function localRpc(op,payload={},cfg){
       const sequence=++lookupSequence;
       lookupResults.replaceChildren();
       updateKgdAuth();
-      if(!kgdSession&&!accessInput.value.trim()){lookupStatus.textContent="Введите код доступа к КГД.";accessInput.focus();return;}
+      const admin=adminKgdToken();
+      if(!admin&&!kgdSession&&!accessInput.value.trim()){lookupStatus.textContent="Введите код доступа к КГД.";accessInput.focus();return;}
       lookupStatus.textContent="Запрашиваем сведения КГД…";
       try{
-        if(!kgdSession){
+        if(!admin&&!kgdSession){
           const save=remember.checked;
           const login=await kgdFetch("session",accessInput.value.trim());
           const issued=await login.json();
@@ -1469,9 +1510,12 @@ async function localRpc(op,payload={},cfg){
           try{if(save)localStorage.setItem(sessionKey,JSON.stringify(kgdSession));else localStorage.removeItem(sessionKey);}catch{}
           updateKgdAuth();
         }
-        const {response,payload}=await searchKgdLocal(xin,kgdSession.session);
+        const used=kgdSession?.session;
+        const {response,payload}=await searchKgdLocal(xin,used,admin);
+        if(admin&&admin!==adminKgdToken())return;
         if(sequence!==lookupSequence||!lookupDialog.open)return;
-        if(response.status===401){clearKgdSession();throw Error("Сессия завершена. Введите код доступа.");}
+        if(response.status===401&&admin){window.dispatchEvent(new CustomEvent("stoldom:auth-expired",{detail:admin}));throw Error("Войдите в STOLDOM повторно.");}
+        if(response.status===401){clearKgdSession(used);throw Error("Сессия завершена. Введите код доступа.");}
         if(!response.ok||!payload.ok)throw Error(payload.error||"Не удалось получить сведения КГД.");
         const d=payload.data||{},card=document.createElement("article");
         card.className="counterparty-lookup-result kgd-card";
