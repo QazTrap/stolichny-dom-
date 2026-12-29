@@ -1,0 +1,270 @@
+/* Shared screen scale. Linked only for screen media so printed forms keep their dimensions. */
+:root {
+  --fib-3: 3px;
+  --fib-5: 5px;
+  --fib-8: 8px;
+  --fib-13: 13px;
+  --fib-21: 21px;
+  --fib-34: 34px;
+  --fib-55: 55px;
+  --fib-89: 89px;
+  --fib-144: 144px;
+  --fib-233: 233px;
+}
+
+/* Statement workspace */
+.bank-ui {
+  font-size: var(--fib-13);
+  line-height: 1.5;
+  --stat-min: var(--fib-233);
+  --gutter: var(--fib-21);
+}
+.bank-ui .top {
+  height: var(--fib-55);
+  padding-inline: var(--gutter);
+}
+.bank-ui .brand {
+  font-size: var(--fib-21);
+  gap: var(--fib-8);
+}
+.bank-ui .brand small { line-height: 1.25; }
+.bank-ui .logo, .bank-ui .avatar {
+  width: var(--fib-34);
+  height: var(--fib-34);
+  flex-basis: var(--fib-34);
+}
+.bank-ui .profile { gap: var(--fib-8); }
+.bank-ui .btn {
+  border-radius: var(--fib-8);
+  gap: var(--fib-8);
+  padding: var(--fib-5) var(--fib-13);
+  min-height: var(--fib-34);
+}
+.bank-ui .layout {
+  grid-template-columns: var(--fib-233) minmax(0, 1fr);
+  min-height: calc(100vh - var(--fib-55));
+}
+.bank-ui aside {
+  padding: var(--fib-21) var(--fib-13);
+  gap: var(--fib-8);
+  min-width: 0;
+}
+.bank-ui .navlabel { padding: 0 var(--fib-8); }
+.bank-ui .sidebar-tools { margin: 0; gap: var(--fib-13); }
+.bank-ui .sidebar-tools .filters { gap: var(--fib-5); }
+.bank-ui .sidebar-tools .filters + .filters { padding-top: var(--fib-13); }
+.bank-ui .sidebar-tools .chip {
+  font-size: var(--fib-13);
+  padding: var(--fib-8);
+  border-radius: var(--fib-8);
+  min-height: var(--fib-34);
+  gap: var(--fib-8);
+}
+.bank-ui .sidebar-tools .chip-label {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) auto;
+  align-items: center;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.bank-ui .sidebar-module-list { margin-block: var(--fib-13) 0; gap: var(--fib-8); }
+.bank-ui aside .sidebar-module-list > .sidebar-module {
+  min-height: var(--fib-55);
+  grid-template-columns: var(--fib-21) minmax(0,1fr);
+  gap: var(--fib-8);
+  font-size: var(--fib-13);
+  padding: var(--fib-8) var(--fib-13);
+}
+.bank-ui aside .sidebar-module-list > .sidebar-module > .ui-icon {
+  width: var(--fib-21);
+  height: var(--fib-21);
+}
+.bank-ui .layout > main { padding: var(--gutter); }
+.bank-ui .heading { gap: var(--fib-13); margin-bottom: var(--fib-13); }
+.bank-ui .titlewrap { gap: var(--fib-13); }
+.bank-ui .heading h1,
+.bank-ui .operations-heading > strong,
+.bank-ui .stat strong,
+.bank-ui .statement-balances strong,
+.bank-ui .kgd-card .kgd-name {
+  font-size: var(--fib-21);
+  line-height: 1.25;
+}
+.bank-ui .heading h1 { margin-bottom: var(--fib-5); letter-spacing: -.35px; }
+.bank-ui .folder {
+  width: var(--fib-55);
+  height: var(--fib-55);
+  flex: none;
+  border-radius: var(--fib-13);
+}
+.bank-ui .heading-upload .btn {
+  min-height: var(--fib-55);
+  padding-inline: var(--fib-21);
+  border-radius: var(--fib-13);
+}
+.bank-ui .stats, .bank-ui .statement-balances { gap: var(--fib-13); }
+.bank-ui .statement-balances { margin-bottom: var(--fib-13); }
+.bank-ui .stat, .bank-ui .statement-balances > div {
+  min-width: 0;
+  border-radius: var(--fib-13);
+  padding: var(--fib-13);
+  gap: var(--fib-13);
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.bank-ui .stat {
+  display: grid;
+  grid-template-columns: var(--fib-21) minmax(0,1fr);
+  grid-template-areas: "icon caption" "amount amount";
+  gap: var(--fib-5) var(--fib-8);
+  container-type: inline-size;
+}
+.bank-ui .stat > div:not(.staticon) { display: contents; }
+.bank-ui .stat strong {
+  grid-area: amount;
+  font-size: clamp(14px, 9cqi, var(--fib-21));
+  letter-spacing: -.02em;
+}
+.bank-ui .staticon {
+  grid-area: icon;
+  width: var(--fib-21);
+  height: var(--fib-21);
+}
+.bank-ui .staticon .ui-icon {
+  width: var(--fib-13);
+  height: var(--fib-13);
+}
+.bank-ui .folder .ui-icon {
+  width: var(--fib-21);
+  height: var(--fib-21);
+}
+.bank-ui .stat span:last-child { grid-area: caption; font-size: var(--fib-13); }
+.bank-ui .tablecard, .bank-ui .bottom { border-radius: var(--fib-13); }
+.bank-ui .tabletop, .bank-ui .bottom, .bank-ui .operation-detail .edit {
+  padding: var(--fib-13);
+  gap: var(--fib-13);
+}
+.bank-ui .operations-heading { gap: var(--fib-13); }
+.bank-ui .counterparty-lookup-toolbar { margin-inline-end: 0; gap: var(--fib-8); }
+.bank-ui .counterparty-lookup-toolbar .btn { font-size: var(--fib-13); }
+.bank-ui .search { border-radius: var(--fib-8); }
+.bank-ui .bottom { margin-top: var(--fib-13); }
+.bank-ui .pagination { padding: var(--fib-8) var(--fib-13); }
+/* Preserve ledger text size and keep horizontal scrolling within the table. */
+.bank-ui #operationsTable { font-size: 14px; line-height: var(--fib-21); }
+.bank-ui #operationsTable th:not(.operation-check),
+.bank-ui #rows > tr[data-id]:not(.operation-detail) > td:not(.operation-check) {
+  padding: var(--fib-8) var(--fib-13);
+}
+.bank-ui #operationsTable th { font-size: var(--fib-13); }
+.bank-ui .kgd-card { padding: var(--fib-13); gap: var(--fib-13); border-radius: var(--fib-13); }
+.bank-ui .kgd-detail { padding: var(--fib-8); gap: var(--fib-13); }
+@media (min-width: 521px) {
+  .bank-ui .kgd-detail { grid-template-columns: minmax(0,13fr) minmax(0,21fr); }
+}
+@media (max-width: 720px) {
+  .bank-ui { --gutter: var(--fib-13); }
+  .bank-ui .layout { grid-template-columns: minmax(0,1fr); }
+  .bank-ui aside { padding: var(--fib-13); }
+  .bank-ui .sidebar-tools .chip { flex: 1 1 var(--fib-144); min-width: 0; }
+  .bank-ui .sidebar-tools .chip-label { display: block; flex: 1 1 auto; }
+  .bank-ui .sidebar-tools .chip-count { display: inline-block; }
+  .bank-ui .folder { width: var(--fib-34); height: var(--fib-34); }
+  .bank-ui .heading-upload, .bank-ui .heading-upload .btn { width: 100%; }
+  .bank-ui .bottomactions .btn { min-height: var(--fib-55); }
+  .bank-ui .sidebar-tools .chip, .bank-ui .heading-date-filter .search { min-height: 44px; }
+  .bank-ui .counterparty-lookup-toolbar { width: 100%; }
+  .bank-ui #openCounterpartyLookup { flex: 1 1 var(--fib-144); }
+}
+@media (min-width: 375px) and (max-width: 720px) {
+  .bank-ui aside .sidebar-module-list { grid-template-columns: repeat(3,minmax(0,1fr)); }
+  .bank-ui aside .sidebar-module-list > .sidebar-module {
+    grid-template-columns: minmax(0,1fr);
+    grid-template-rows: var(--fib-21) auto;
+    justify-items: center;
+    align-content: center;
+    text-align: center;
+    gap: var(--fib-5);
+    padding: var(--fib-8) var(--fib-5);
+    min-height: var(--fib-89);
+  }
+  .bank-ui aside .sidebar-module-list > .sidebar-module > .ui-icon { justify-self: center; }
+  .bank-ui aside .sidebar-module-list > .sidebar-module > .sidebar-module-label {
+    text-align: center;
+    overflow-wrap: anywhere;
+  }
+}
+@media (max-width: 520px) {
+  .bank-ui .profile > .ui-icon, .bank-ui .profile > .avatar { display: none; }
+  .bank-ui .kgd-detail { gap: var(--fib-3); }
+}
+@media (max-width: 360px) {
+  .bank-ui .brand { font-size: var(--fib-13); gap: var(--fib-5); }
+}
+
+/* Payroll: 13 + 21 columns on wide screens, equal columns on tablets. */
+.payroll-ui main { padding: var(--fib-13) var(--fib-21); }
+.payroll-ui .salary-header { min-height: var(--fib-55); margin-bottom: var(--fib-13); }
+.payroll-ui .salary-heading { gap: var(--fib-8); }
+.payroll-ui .salary-heading img { width: var(--fib-34); height: var(--fib-34); }
+.payroll-ui .salary-heading h1, .payroll-ui .hero strong { font-size: var(--fib-21); }
+.payroll-ui .layout { grid-template-columns: minmax(0,13fr) minmax(0,21fr); gap: var(--fib-21); }
+.payroll-ui .panel { min-width: 0; padding: var(--fib-13); border-radius: var(--fib-13); }
+.payroll-ui .field, .payroll-ui .hero, .payroll-ui .fields > * { min-width: 0; }
+.payroll-ui .fields, .payroll-ui .summary, .payroll-ui .flag-grid { gap: var(--fib-8); }
+.payroll-ui .summary {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--fib-233)), 1fr));
+  margin-bottom: var(--fib-8);
+}
+.payroll-ui .hero { padding: var(--fib-13); border-radius: var(--fib-8); font-size: var(--fib-13); }
+.payroll-ui .hero strong { font-variant-numeric: tabular-nums; margin-top: var(--fib-5); }
+.payroll-ui .detail { gap: var(--fib-8); padding-block: var(--fib-5); }
+.payroll-ui .detail > span { overflow-wrap: anywhere; }
+.payroll-ui input:not([type=checkbox]), .payroll-ui select,
+.payroll-ui .back-link, .payroll-ui button, .payroll-ui #payroll > .reset-payroll {
+  padding: var(--fib-5) var(--fib-8);
+  min-width: 0;
+  min-height: var(--fib-34);
+  border-radius: var(--fib-8);
+}
+@media (max-width: 986px) {
+  .payroll-ui .layout { grid-template-columns: repeat(2,minmax(0,1fr)); gap: var(--fib-13); }
+}
+@media (max-width: 760px) {
+  .payroll-ui main { padding: var(--fib-13); }
+  .payroll-ui .layout { grid-template-columns: minmax(0,1fr); }
+  .payroll-ui input:not([type=checkbox]), .payroll-ui select,
+  .payroll-ui button, .payroll-ui #payroll > .reset-payroll { min-height: 44px; }
+}
+@media (max-width: 425px) {
+  .payroll-ui .salary-heading {
+    display: grid;
+    grid-template-columns: var(--fib-34) minmax(0,1fr);
+    gap: var(--fib-3) var(--fib-8);
+  }
+  .payroll-ui .salary-heading img { grid-row: 1 / 3; }
+}
+
+/* Connection page only. The local ESF application has its own interface. */
+.esf-ui {
+  box-sizing: border-box;
+  width: calc(100% - 2 * var(--fib-13));
+  max-width: 610px;
+  margin: min(12vh, var(--fib-89)) auto;
+  padding: var(--fib-34);
+  border-radius: var(--fib-21);
+  overflow-wrap: anywhere;
+}
+.esf-ui h1 { margin: var(--fib-21) 0 var(--fib-8); font-size: var(--fib-21); }
+.esf-ui button {
+  box-sizing: border-box;
+  max-width: 100%;
+  min-height: var(--fib-55);
+  padding: var(--fib-8) var(--fib-21);
+  border-radius: var(--fib-8);
+}
+.esf-ui details { margin-block: var(--fib-21); }
+.esf-ui small { margin-top: var(--fib-21); font-size: var(--fib-13); }
+@media (max-width: 520px) {
+  .esf-ui { padding: var(--fib-21); }
+}

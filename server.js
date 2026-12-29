@@ -35,6 +35,10 @@ app.get("/vendor/xlsx.full.min.js", (_req,res) => {
   res.sendFile(path.join(__dirname,"node_modules","xlsx","dist","xlsx.full.min.js"));
 });
 app.use("/vendor/pdfjs",express.static(path.join(__dirname,"vendor","pdfjs")));
+app.get("/fibonacci.css",(_req,res)=>{
+  res.set("Cache-Control","no-cache");
+  res.type("text/css").sendFile(path.join(__dirname,"fibonacci.css"));
+});
 for(const name of ["workspace-core.js","app.js","visitors.js","alatau-pdf.mjs","kgd-export.js","statement-export.js","kgd-brand.js","vendor/qrcode.js"]){
   app.get("/"+name,(_req,res)=>{
     res.set("Cache-Control","no-store");
