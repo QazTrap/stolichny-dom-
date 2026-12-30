@@ -351,7 +351,9 @@
   }
   let statementPdfBusy=false,statementOrientationBusy=false;
   function prepareStatementExport(){
-    return window.StatementExport.prepare({rows:currentRows(rowsForDate()),allRows:ops,company,balances,core:C,currency:statementCurrency(),hideLedger:ledgerColumnsHidden});
+    const visible=currentRows(rowsForDate());
+    const marked=visible.filter(x=>markedOperationIds.has(x.id));
+    return window.StatementExport.prepare({rows:marked.length?marked:visible,markedOnly:marked.length>0,allRows:ops,company,balances,core:C,currency:statementCurrency(),hideLedger:ledgerColumnsHidden});
   }
   async function runStatementExport(kind){
     if(statementOrientationBusy||statementPdfBusy)return;
@@ -665,6 +667,12 @@
   }
   function syncMarkedExport(visible){
     const chosen=visible.filter(x=>markedOperationIds.has(x.id)),count=chosen.length,button=$("exportJson");
+    const scope=count?"отмеченные операции ("+count+")":"операции по фильтру ("+visible.length+")";
+    for(const [id,action] of [["statementPrint","Распечатать"],["statementPdf","Скачать PDF —"]]){
+      const control=$(id);
+      control.title=action+" "+scope;
+      control.setAttribute("aria-label",control.title);
+    }
     const authorized=!!exportSessionToken();
     button.disabled=!count||!authorized||exportAccessBusy;
     button.title=authorized?"Скачать только отмеченные операции текущего фильтра":"Войдите в STOLDOM для скачивания JSON";

@@ -7,7 +7,7 @@
   const columns=["Дата","Направление","Контрагент / ИИН/БИН","Сумма","Дт","Кт","Статья ДДС","Тип документа 1С","Комментарий / назначение"];
   const widths=[90,100,185,110,52,52,130,145,220];
   const value=v=>v===null||v===undefined||v===""?"—":String(v);
-  function prepare({rows,allRows,company={},balances=[],core,currency="KZT",hideLedger=false}){
+  function prepare({rows,allRows,company={},balances=[],core,currency="KZT",hideLedger=false,markedOnly=false}){
     const period=core.statementPeriodLabel(company,allRows);
     const selectedPeriod=core.statementPeriodLabel({},rows);
     const t=core.totals(rows);
@@ -18,9 +18,9 @@
     const indexes=columns.map((_,i)=>i).filter(i=>!hideLedger||(i!==4&&i!==5));
     return {widths:indexes.map(i=>widths[i]),filename:dates.length?"STOLDOM_Операции_"+dates[0]+"_"+dates[dates.length-1]+".pdf":"STOLDOM_Операции_без_дат.pdf",columns:indexes.map(i=>columns[i]),meta:[
       ["Организация / ИП",value(company.name)],["ИИН/БИН",value(company.bin)],["Банк",value(company.bank)],["Счёт",value(company.account)],
-      ["Период исходной выписки",period.text],["Даты операций по фильтру",selectedPeriod.text],
+      ["Период исходной выписки",period.text],[markedOnly?"Даты отмеченных операций":"Даты операций по фильтру",selectedPeriod.text],
       ["Входящий остаток (вся выписка)",balance(balances[0])],["Исходящий остаток (вся выписка)",balance(balances[1])],
-      ["Приход по фильтру",fmt(t.incoming)],["Расход по фильтру",fmt(t.outgoing)],["Количество операций",t.count+" из "+allRows.length],
+      [markedOnly?"Приход по отмеченным":"Приход по фильтру",fmt(t.incoming)],[markedOnly?"Расход по отмеченным":"Расход по фильтру",fmt(t.outgoing)],["Количество операций",t.count+" из "+allRows.length],
       ...(t.unknown?[["Направление не определено",String(t.unknown)]]:[])
     ],rows:rows.map(x=>[value(x.date),value(x.direction),[value(x.name||x.originalName),x.bin].filter(Boolean).join("\n"),fmt(Number(x.amount)||0),value(x.debit),value(x.credit),value(x.article),value(x.docType),value(x.comment||x.purpose)].filter((_,i)=>indexes.includes(i)))};
   }
