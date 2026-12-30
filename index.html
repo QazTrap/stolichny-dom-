@@ -340,6 +340,7 @@ body.is-processing label[for="fileInput"]{pointer-events:none;opacity:.6}
 #reconciliationDialog::backdrop{background:#152b4f77}
 .recon-dialog-head{display:flex;justify-content:space-between;gap:14px;margin-bottom:14px}
 .recon-dialog-head h2{font-size:19px;margin:0 0 4px}.recon-dialog-head p{font-size:12px;color:var(--muted);margin:0}
+#closeCounterpartyLookup{display:grid;place-items:center;padding:0}
 .recon-dialog-head button{width:34px;height:34px;border:0;background:#edf3fb;border-radius:8px;color:#566c88;font-size:23px;cursor:pointer}
 .recon-warning{font-size:12px;color:#775722;background:#fff8e9;border:1px solid #f1dfb9;padding:9px 11px;border-radius:8px;line-height:1.5}
 .recon-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:15px 0}
@@ -677,7 +678,7 @@ aside .sidebar-module-list>.sidebar-module>.sidebar-module-label{display:block;m
 </dialog>
 
 <dialog id="counterpartyLookupDialog" aria-labelledby="counterpartyLookupTitle">
- <div class="recon-dialog-head"><div><h2 id="counterpartyLookupTitle">Сведения по контрагентам</h2></div><button id="closeCounterpartyLookup" type="button" aria-label="Закрыть">×</button></div>
+ <div class="recon-dialog-head"><div><h2 id="counterpartyLookupTitle">Сведения по контрагентам</h2></div><button id="closeCounterpartyLookup" type="button" aria-label="Закрыть"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
  <div id="kgdAdminLabel" hidden><label class="kgd-remember"><input type="checkbox" id="kgdAdminMode" checked> Использовать вход администратора для КГД</label></div>
  <div id="kgdAccessPanel"><label id="kgdAccessLabel" class="kgd-access-label">Код доступа к КГД<input id="kgdAccessInput" class="search" type="password" autocomplete="off" placeholder="Введите код доступа" maxlength="256"></label>
  <label class="kgd-remember"><input type="checkbox" id="kgdRemember" checked> Запомнить меня на 30 дней</label></div>
