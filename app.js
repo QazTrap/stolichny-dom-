@@ -1402,7 +1402,7 @@ async function localRpc(op,payload={},cfg){
     localPanel.setAttribute("aria-labelledby","kgdSettingsTitle");
     localPanel.style.cssText="width:min(92vw,440px);border:1px solid #dae3ef;border-radius:16px;padding:22px;color:#102044";
     localPanel.innerHTML=`<div style="display:grid;gap:14px">
-      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px"><strong id="kgdSettingsTitle" style="font-size:18px">Настройки администратора</strong><button class="btn outline" type="button" aria-label="Закрыть" data-close style="padding:4px 10px">×</button></div>
+      <div class="recon-dialog-head" style="align-items:center;gap:10px;margin:0"><strong id="kgdSettingsTitle" style="font-size:18px">Настройки администратора</strong><button type="button" aria-label="Закрыть" data-close style="display:grid;place-items:center;padding:0;flex:none"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
       <strong data-state></strong>
       <label style="font-size:13px">Ключ подключения Local Server
       <input type="password" autocomplete="off" style="display:block;margin-top:6px;width:100%;box-sizing:border-box;border:1px solid #cbd5e1;border-radius:8px;padding:11px" placeholder="64 символа"></label>
