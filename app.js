@@ -977,14 +977,14 @@
   function fieldDropdown(id,label,value){
     return '<button type="button" class="row-dropdown" data-field="'+id+'" aria-haspopup="listbox" aria-label="'+show(label+": "+value)+'">'+show(value)+'</button>';
   }
-  function directionDropdown(direction){
+  function directionLabel(direction){
     const outgoing=direction==="Исходящее",incoming=direction==="Входящее";
     const label=outgoing?"Исходящие":incoming?"Входящие":"Не определено";
     const icon=outgoing?"#ic-arrowup":incoming?"#ic-arrowdown":"";
-    return '<button type="button" class="row-dropdown row-direction '+(outgoing?"direction-out":incoming?"direction-in":"")+
-      '" data-field="operationDirection" aria-haspopup="listbox" aria-label="'+show("Направление: "+label)+'">'+
+    return '<span class="row-direction '+(outgoing?"direction-out":incoming?"direction-in":"")+
+      '">'+
       (icon?'<svg class="ui-icon" aria-hidden="true" focusable="false"><use href="'+icon+'"></use></svg>':"")+
-      '<span>'+show(label)+'</span></button>';
+      '<span>'+show(label)+'</span></span>';
   }
   function render(){
     closeChoice();
@@ -1004,7 +1004,7 @@
       '<tr data-id="'+x.id+'"'+(markedOperationIds.has(x.id)?' class="operation-marked"':'')+' tabindex="0">'+
       '<td class="operation-check"><input type="checkbox" data-mark-operation aria-label="Выбрать операцию" '+(markedOperationIds.has(x.id)?'checked':'')+'></td>'+
       '<td>'+show(x.date||"Проверить дату")+'</td>'+
-      '<td>'+directionDropdown(x.direction)+'</td>'+
+      '<td>'+directionLabel(x.direction)+'</td>'+
       '<td>'+counterpartyButton(x)+'<div style="font-size:11px;color:#777;margin-top:2px" title="Проверка по реестру НДС пока недоступна">НДС: в разработке <svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" style="width:12px;height:12px;vertical-align:-2px;margin-left:2px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round"><use href="#ic-wrench"></use></svg></div>'+(x.possibleDuplicate&&!x.duplicateConfirmed?'<div class="notice">Возможный дубль</div>':"")+(x.aiReview?'<div class="notice" title="'+show(x.aiReview)+'">ИИ: проверить</div>':"")+'</td>'+
       '<td class="amount">'+fmt(x.amount)+'</td>'+
       '<td class="account-cell">'+accountPicker(x,"debit")+'</td>'+
@@ -1141,7 +1141,7 @@
       lastRowTap=null;
       const operation=ops.find(x=>x.id===id);
       const field=dropdown.dataset.field;
-      const key=field==="operationDirection"?"direction":field;
+      const key=field;
       const options=Array.from($(field).options).filter(opt=>opt.value!=="__custom__");
       if(key==="article"&&operation.article&&!options.some(opt=>opt.value===operation.article)){
         options.push(new Option(operation.article,operation.article));
