@@ -1,0 +1,150 @@
+<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>ФНО 220.00 без 1С · STOLDOM</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f1f5f6;color:#1e3446;font:15px/1.5 system-ui}main,header{max-width:1110px;margin:auto;padding:18px}header,.bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap}header{border-bottom:1px solid #d7e1e4}a{color:#216b60;text-decoration:none;font-weight:650}header a{letter-spacing:2px;color:inherit}span{color:#237568}h1{font-size:clamp(24px,4vw,34px);letter-spacing:-.8px}h1,h2,p{margin:0 0 10px}h2{font-size:18px}small,p,label{color:#526877;font-size:14px}section,aside{padding:20px;background:white;border:1px solid #dbe4e8;border-radius:16px;margin:14px 0}aside{background:#1d3448;color:white}aside small{color:#cbdee6}aside strong{font-size:21px;display:block;overflow-wrap:anywhere}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(190px,100%),1fr));gap:12px}input,select,textarea,button,.btn{font:inherit;font-size:15px;color:inherit;background:white;border:1px solid #bfd0d6;padding:10px;border-radius:9px;min-width:0;max-width:100%}input,select,textarea{width:100%;color:#1d3448;margin-top:4px}button,.btn,summary{cursor:pointer;font-weight:600}.primary{background:#236c61;color:white;border-color:#236c61}button:hover,.btn:hover{border-color:#267565;box-shadow:0 0 0 2px #8ed1b84d}.grow{flex:1}details{margin:12px 0}summary{color:#236c61;margin:6px 0}.op{border-top:1px solid #dce5e9;padding:12px 0;display:grid;grid-template-columns:1.1fr 2fr 1fr 2fr auto;align-items:end;gap:8px}.op small{grid-column:1/-1;overflow-wrap:anywhere}.warn{color:#984812}.issue{background:#fff4e4;color:#874513;padding:10px;border-radius:9px;margin:10px 0}input[type=checkbox]{width:18px;height:18px;vertical-align:middle;margin:0 5px 0 0}#pages{justify-content:center}button:disabled{opacity:.5}#summary{white-space:pre-line}footer{padding-bottom:40px} @media(max-width:730px){.op{grid-template-columns:1fr 1fr}.op label:nth-child(2),.op label:nth-child(4){grid-column:1/-1}.op label:nth-child(3){grid-area:1/2}.op button{grid-column:1/-1}section,aside{padding:14px}main,header{padding:12px}input,select,textarea{font-size:16px}aside.grid{grid-template-columns:1fr 1fr}aside strong{font-size:17px}}
+</style></head><body>
+<header><a href="/">STOL<span>DOM</span></a><small class="grow">/ &nbsp; ИП · 2026</small><button id="resume">Открыть реестр</button><input hidden type=file id="backup" accept=".json"><button id="save">Сохранить реестр</button></header>
+<main><h1>ФНО 220.00 без 1С</h1><p>Подготовка данных для ИП на ОУР за 2026 год. Файлы обрабатываются в этой вкладке. Сохраните реестр перед выходом.</p>
+<section><h2>1. Предприниматель и остатки</h2>
+<div class="grid"><label>ФИО предпринимателя<input id="fio" autocomplete=off maxlength=180></label><label>ИИН<input id="iin" inputmode=numeric maxlength=12 autocomplete=off></label><label>Запасы на 01.01.2026, ₸<input id="start" inputmode=decimal placeholder="220.01.021 I"></label><label>Запасы на 31.12.2026, ₸<input id="finish" inputmode=decimal placeholder="220.01.021 II"></label></div>
+<p>Если запасов не было, укажите 0. Пустое поле означает, что остаток неизвестен.</p>
+<label><input type=checkbox id="regime">Проверил, что это ИП на ОУР за весь указанный период деятельности</label></section>
+<section><h2>2. Документы и операции</h2>
+<div class="bar"><label class="grow">Источник<select id="src"><option>Вручную</option><option>Банк</option><option>ЭСФ входящие</option><option>ЭСФ исходящие</option><option>ОФД</option><option>Акт / накладная</option><option>Ведомость</option><option>Основные средства</option></select></label><button id="add" class="primary">+ Операция</button><button id="upload">Загрузить CSV</button><input type=file hidden id="csv" accept=".csv,.tsv,.txt"><button id="template">Шаблон CSV</button></div>
+<details id="paste"><summary>Вставить из Excel или посмотреть формат</summary>
+<p>Выберите источник выше. Скопируйте три колонки по порядку — дата, описание с номером документа, сумма в тенге. Первая строка «Дата» необязательна. Для CSV используйте UTF-8 и точку с запятой. Для Excel подойдёт вставка из таблицы.</p>
+<textarea rows=4 id="raw" placeholder="15.03.2026;Акт №15, услуги;12500,50"></textarea><button id="append">Добавить строки</button></details>
+<details><summary>Как проверить суммы</summary><p>Сверьте продажи с кассой и банком. Для одной продажи оставьте одну строку реализации. Платёж по ней и переводы между своими счетами отметьте «Только для сверки». Сумму для декларации определите по документам с учётом НДС и права на вычет. Возвраты и корректировки проверьте отдельно.</p><p>Для покупок A–H используется строка 220.01.021 III. Расходы, которым нужны отдельные строки, внесите в самой форме. По основным средствам заполните приложение 220.02 в форме. Пометка «Внести отдельно» оставляет запись только в реестре.</p></details>
+<div id="feedback" role=status></div></section>
+<aside class="grid" id="totals"></aside>
+<section><div class="bar"><h2 class="grow">3. Проверка реестра</h2><label><input id="only" type=checkbox>Только на проверку</label></div>
+<p>Выбор категории подтверждает сумму. Совпадения по дате и сумме проверьте вручную. Для разных операций с одинаковой суммой подтвердите каждую.</p>
+<div id="rows"></div><div class="bar" id="pages"></div></section>
+<section><h2>4. Перенос в декларацию</h2><div id="summary"></div><div id="issues" role=status></div>
+<p>Откроется новый черновик. Проверьте реквизиты, остальные доходы, вычеты и приложения перед печатью. Изменения в декларации сохраняйте отдельно кнопкой «Сохранить JSON».</p>
+<div class="bar"><button class="primary" id="go">Сформировать 220.00</button><button id="json">Скачать JSON для формы</button><a href="/fno-220-2026-print.html" target="_blank" rel=noopener>Пустая форма ↗</a></div></section>
+<footer><small>Реестр содержит персональные данные. Храните его в защищённой папке. Отправка в КГД не выполняется.</small></footer>
+</main><script>
+'use strict';
+const el=id=>document.getElementById(id), fields=['fio','iin','start','finish'],cats={'':'На проверку',sale:'001 I · Реализация ТРУ',A:'A · Запасы',B:'B · Финансовые услуги',C:'C · Реклама',D:'D · Консультации',E:'E · Маркетинг',F:'F · Дизайн',G:'G · Инжиниринг',H:'H · Прочие работы и услуги',pay:'021 IV · Начисления работникам',skip:'Только для сверки',other:'Внести отдельно в форме'};
+let rows=[],page=0,dirty=false;
+const sources=Array.from(el('src').options,o=>o.value),money=n=>(n/100).toLocaleString('ru-RU',{minimumFractionDigits:2})+' ₸',val=n=>(n/100).toFixed(2);
+function cents(s){
+ s=s.trim().replace(/[\u00a0\u202f]/g,' ');
+ if(!/^-?(?:\d{1,13}|\d{1,3}(?: \d{3}){1,4})(?:[.,]\d{1,2})?$/.test(s))return NaN;
+ return Math.round(Number(s.replaceAll(' ','').replace(',','.'))*100)
+}
+function day(s){s=s.trim().replace(/^(\d\d)\.(\d\d)\.(\d{4})$/,'$3-$2-$1');return /^2026-\d\d-\d\d$/.test(s)&&!isNaN(Date.parse(s))&&new Date(s).toISOString().startsWith(s)?s:''}
+function parse(t){
+ let out=[],line=[],q=false,v='',sep=t.split(/\r?\n/)[0].includes('\t')?'\t':';';
+ for(let i=0;i<t.length;i++){
+ let c=t[i];if(c==='"'){if(q&&t[i+1]==='"'){v+='"';i++}else q=!q}
+ else if(!q&&(c===sep||c==='\n')){line.push(v.trim());v='';if(c==='\n'){out.push(line);line=[]}}else v+=c}
+ if(q)throw Error('Проверьте кавычки в таблице');
+ line.push(v.trim());out.push(line);
+ return out.flatMap((a,i)=>{
+ if(!a.some(Boolean)||(!i&&a[0].toLowerCase()==='дата'))return [];
+ if(a.length!==3||!day(a[0])||!a[1]||!Number.isFinite(cents(a[2])))throw Error('Строка '+(i+1)+' — нужны дата за 2026 год, описание и сумма. Проверьте разделитель. Импорт отменён.');
+ return [{date:day(a[0]),desc:a[1],sum:a[2],src:el('src').value,cat:'',ok:false}]})
+}
+function check(){
+ let counts=new Map(),total={},problems=[],waiting=0,extra=0;
+ const key=r=>r.date+'|'+Math.abs(cents(r.sum)), included=r=>!['skip','other'].includes(r.cat);
+ for(let r of rows)if(included(r))counts.set(key(r),(counts.get(key(r))||0)+1);
+ const review=rows.map((r,i)=>{
+ let n=cents(r.sum),dup=counts.get(key(r))>1&&included(r),why=[];
+ if(!day(r.date)||!r.desc.trim()||!Number.isFinite(n))why.push('Проверьте дату, описание и сумму');
+ if(!r.cat)why.push('Выберите категорию');
+ if(dup&&!r.ok)why.push('Возможный дубль');
+ if(why.length)waiting++;else if(included(r))total[r.cat]=(total[r.cat]||0)+n;
+ if(r.cat==='other')extra++;
+ return {r,i,dup,why:why.join(' · ')}});
+ if(!el('fio').value.trim()||!/^\d{12}$/.test(el('iin').value))problems.push('Введите ФИО и 12 цифр ИИН');
+ if(!el('regime').checked)problems.push('Подтвердите режим');
+ let start=cents(el('start').value),finish=cents(el('finish').value);
+ if(!(start>=0&&finish>=0))problems.push('Проверьте оба остатка');
+ if(!rows.length)problems.push('Добавьте операции');
+ if(waiting)problems.push('На проверке — '+waiting);
+ if(Object.values(total).some(x=>!Number.isSafeInteger(x)))problems.push('Слишком большая сумма');
+ return {review,total,waiting,extra,problems,start,finish}
+}
+function draft(){
+ let {problems,start,finish,total}=check();if(problems.length)throw Error(problems.join('. '));
+ let state={'1D7':el('iin').value,'1D9':el('fio').value.trim(),'1D8':'2026','4D7':val(start),'4D8':val(finish),'3D10':val(total.sale||0),'4D18':val(total.pay||0)},num=0;
+ for(let r of rows)if(/^[A-H]$/.test(r.cat)){let j=7+num++;state['2B'+j]=r.date;state['2C'+j]=r.src;state['2D'+j]=r.desc;state['2E'+j]=val(cents(r.sum));state['2F'+j]=r.cat}
+ return {version:'220-2026',state,num:Math.max(5,num)}
+}
+function node(parent,tag,txt,cls=''){let a=document.createElement(tag);a.textContent=txt;a.className=cls;parent.append(a);return a}
+function render(partial=false){
+ let {review,total,waiting,extra,problems}=check(),t=el('totals');t.replaceChildren();
+ for(let [label,value] of [['Реализация',money(total.sale||0)],['Покупки A–H',money([...'ABCDEFGH'].reduce((s,k)=>s+(total[k]||0),0))],['Начисления',money(total.pay||0)],['На проверке',waiting+' из '+rows.length]]){
+ let box=node(t,'div','');node(box,'small',label);node(box,'strong',value)}
+ el('summary').textContent=Object.entries(total).map(([k,n])=>'220.01.'+(k.length===1?'021 III ':'')+cats[k]+'   '+money(n)).join('\n')+(extra?'\nВнести отдельно — '+extra:'');
+ el('issues').className=problems.length?'issue':'';el('issues').textContent=problems.join(' · ');
+ el('json').disabled=el('go').disabled=!!problems.length;
+ let list=review.filter(x=>!el('only').checked||x.why),last=Math.max(0,Math.ceil(list.length/20)-1);page=Math.min(page,last);
+ let root=el('rows');
+ if(partial){
+ for(let row of root.children)if(row.dataset.index!==undefined){
+ let {r,i,why,dup}=review[+row.dataset.index];row.querySelector('small').remove();noteFor(row,r,i,why,dup)
+ }
+ return
+ }
+ root.replaceChildren();if(!list.length)node(root,'p',rows.length?'Нет строк на проверке.':'Пока нет операций. Добавьте первую или загрузите таблицу.');
+ for(let {r,i,why,dup} of list.slice(page*20,page*20+20)){
+ let row=node(root,'div','','op');row.dataset.index=i;
+ for(let [k,name] of [['date','Дата'],['desc','Документ или операция'],['sum','Сумма, ₸'],['cat','Категория']]){
+ let x=node(node(row,'label',name),k==='cat'?'select':'input','');
+ if(k==='cat')for(let [v,s] of Object.entries(cats))x.add(new Option(s,v));
+ if(k==='date'){x.type='date';x.min='2026-01-01';x.max='2026-12-31'}if(k==='sum')x.inputMode='decimal';
+ x.value=r[k];x.oninput=()=>{r[k]=x.value;r.ok=false;dirty=true;if(k!=='cat')render(true)};
+ x.onchange=()=>{r[k]=x.value;dirty=true;if(k==='cat')render();else render(true)}
+ }
+ node(row,'button','Удалить').onclick=()=>{if(!confirm('Удалить операцию №'+(i+1)+'?'))return;rows.splice(i,1);dirty=true;render()};
+ noteFor(row,r,i,why,dup)
+ }
+ function noteFor(row,r,i,why,dup){
+ let note=node(row,'small','№'+(i+1)+' · '+r.src+' · '+(why||cats[r.cat]),why?'warn':'');
+ if(dup){let l=node(note,'label',' Это отдельная операция'),c=document.createElement('input');c.type='checkbox';c.checked=r.ok;l.prepend(c);c.onchange=()=>{r.ok=c.checked;dirty=true;render()}}
+ }
+ let nav=el('pages');nav.replaceChildren();if(last){let prev=node(nav,'button','Назад');prev.disabled=!page;prev.onclick=()=>{page--;render()};node(nav,'small',(page+1)+' / '+(last+1));let next=node(nav,'button','Далее');next.disabled=page===last;next.onclick=()=>{page++;render()}}
+}
+function message(s){el('feedback').textContent=s;el('feedback').className='issue'}
+function append(a){
+ if(!a.length||a.length+rows.length>5000)throw Error('Нужны строки данных. Лимит реестра — 5000 операций.');
+ page=Math.floor(rows.length/20);rows.push(...a);dirty=true;el('only').checked=false;render();message('Добавлено операций — '+a.length+'. Проверьте суммы и выберите категории.');
+}
+function loadText(t){try{append(parse(t));el('raw').value=''}catch(e){message(e.message)}}
+function download(name,data){let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:name.endsWith('.csv')?'text/csv':'application/json'}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000)}
+el('add').onclick=()=>{try{append([{src:el('src').value,date:'',sum:'',desc:'',cat:'',ok:false}]);el('rows').lastElementChild.scrollIntoView({block:'center'})}catch(e){message(e.message)}};
+el('template').onclick=()=>download('STOLDOM-220.csv','\ufeffДата;Описание;Сумма\r\n');
+el('append').onclick=()=>loadText(el('raw').value);
+el('upload').onclick=()=>el('csv').click();
+el('csv').onchange=async e=>{let f=e.target.files[0];if(!f)return;e.target.value='';try{if(f.size>5000000)throw Error('Максимум 5 МБ');loadText(new TextDecoder('utf-8',{fatal:true}).decode(await f.arrayBuffer()))}catch{message('Проверьте размер до 5 МБ и кодировку UTF-8')}};
+el('save').onclick=()=>{download('Reestr-220-'+el('iin').value.slice(-4)+'.json',JSON.stringify({type:'registry220-2026',rows,info:fields.map(k=>el(k).value),regime:el('regime').checked}));dirty=false};
+el('resume').onclick=()=>el('backup').click();
+el('backup').onchange=async e=>{let f=e.target.files[0];if(!f)return;e.target.value='';try{
+ let x=JSON.parse(await f.text());
+ if(x.type!=='registry220-2026'||!Array.isArray(x.info)||x.info.length!==4||!x.info.every(v=>typeof v==='string')||!Array.isArray(x.rows)||x.rows.length>5000||!x.rows.every(r=>['date','desc','sum','cat'].every(k=>typeof r[k]==='string')&&Object.hasOwn(cats,r.cat)&&sources.includes(r.src)&&typeof r.ok==='boolean'))throw Error();
+ if(dirty&&!confirm('Заменить несохранённый реестр?'))return;
+ fields.forEach((k,i)=>el(k).value=x.info[i]);el('regime').checked=x.regime===true;rows=x.rows;page=0;dirty=false;el('only').checked=false;el('raw').value='';message('Реестр открыт');render()
+ }catch{alert('Выберите JSON реестра «Без 1С». Декларация открывается в основной форме.')}}
+el('json').onclick=()=>download('FNO220-2026.json',JSON.stringify(draft()));
+el('go').onclick=()=>{
+ let data=JSON.stringify(draft()),win=window.open('about:blank','_blank');
+ function fallback(){download('FNO220-2026.json',data);alert('Откройте пустую форму и выберите «Открыть JSON» для скачанного файла.')}
+ if(!win)return fallback();
+ win.location.replace('/fno-220-2026-print.html');
+ let tries=0,timer=setInterval(()=>{try{
+ if(win.closed){clearInterval(timer);return}
+ let input=win.document.getElementById('loadFile');
+ if(!input||win.document.readyState!=='complete'){if(++tries>200)throw Error();return}
+ clearInterval(timer);let dt=new DataTransfer();dt.items.add(new File([data],'FNO220-2026.json',{type:'application/json'}));input.files=dt.files;input.dispatchEvent(new Event('change',{bubbles:true}));win.opener=null
+ }catch{clearInterval(timer);fallback()}},150)
+};
+for(let k of [...fields,'regime'])el(k).oninput=()=>{dirty=true;render()};
+el('only').onchange=()=>{page=0;render()};
+window.onbeforeunload=e=>{if(dirty){e.preventDefault();e.returnValue=''}};
+render()
+</script></body></html>
