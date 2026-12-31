@@ -41,7 +41,7 @@ function attachActions() {
 
 module.exports = function mountFno220(app) {
   let form;
-  app.get(["/fno-220", "/fno-220.js"], (req, res) => {
+  app.get(["/fno-220-2026-print.html", "/fno-220", "/fno-220.js"], (req, res) => {
     form ||= loadForm();
     res.set("Cache-Control", "no-cache");
     if (req.path === "/fno-220.js") return res.type("application/javascript").send(form.script);
