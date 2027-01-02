@@ -6,7 +6,12 @@ const path = require("node:path");
 // Keep the downloadable form as the single source. Serve its script separately
 // and dispatch only known UI actions under the site's existing Helmet policy.
 function loadForm() {
-  const source = fs.readFileSync(path.join(__dirname, "fno-220-2026-print.html"), "utf8");
+  let source = fs.readFileSync(path.join(__dirname, "fno-220-2026-base-036.html"), "utf8");
+  const patch = JSON.parse(fs.readFileSync(path.join(__dirname, "fno-220-v037-patch.json"), "utf8"));
+  for (const [before, after] of patch) {
+    if (!before || source.indexOf(before) < 0 || source.indexOf(before) !== source.lastIndexOf(before)) throw new Error("FNO patch source mismatch");
+    source = source.replace(before, () => after);
+  }
   const start = source.indexOf("<script>");
   const end = source.lastIndexOf("</script>");
   if (start < 0 || end <= start) throw new Error("Missing FNO 220 form script");
@@ -23,7 +28,7 @@ function attachActions() {
     ["document.getElementById('loadFile').click()", () => document.getElementById("loadFile").click()],
     ["save()", save], ["openPanel()", openPanel], ["print()", () => window.print()],
     ["resetAll()", resetAll], ["$('panel').close()", () => document.getElementById("panel").close()],
-    ["findRows()", findRows], ["more()", more], ["audit()", audit]
+    ["findRows()", findRows], ["more()", more], ["audit()", audit], ["generate09(true)", () => generate09(true)], ["add09()", add09]
   ]);
   for (const mode of ["auto", "all", "none"]) actions.set("pick('" + mode + "')", () => pick(mode));
   for (const mode of ["full", "apps", "pdf"]) actions.set("compose('" + mode + "')", () => compose(mode));
@@ -34,6 +39,10 @@ function attachActions() {
     if (actions.has(key)) return actions.get(key)();
     const tabMatch = /^show\(([1-5])\)$/.exec(key);
     if (tabMatch) return show(Number(tabMatch[1]));
+    const buyMatch = /^goBuy\((\d+)\)$/.exec(key);
+    if (buyMatch) return goBuy(Number(buyMatch[1]));
+    const feeMatch = /^addFee\('([0-9]+)'\)$/.exec(key);
+    if (feeMatch) return addFee(feeMatch[1]);
     const rowMatch = /^go\((\d+),(\d+)\)$/.exec(key);
     if (rowMatch) go(Number(rowMatch[1]), Number(rowMatch[2]));
   });
